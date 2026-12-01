@@ -62,9 +62,15 @@ const envSchema = z
       .string()
       .optional()
       .default(
-        process.env.VERCEL_URL
-          ? `https://${process.env.VERCEL_URL}`
-          : 'http://localhost:3000',
+        // Vercel's VERCEL_URL is unique to each deployment. People open the
+        // production site under its stable domain instead, and logins are
+        // only accepted from the base URL, so production must use that one.
+        process.env.VERCEL_ENV === 'production' &&
+          process.env.VERCEL_PROJECT_PRODUCTION_URL
+          ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+          : process.env.VERCEL_URL
+            ? `https://${process.env.VERCEL_URL}`
+            : 'http://localhost:3000',
       ),
     NEXT_PUBLIC_ENABLE_EXPENSE_DOCUMENTS: z.preprocess(
       interpretEnvVarAsBool,
