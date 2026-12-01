@@ -23,6 +23,12 @@ describe('database urls', () => {
     expect(directDatabaseUrl({ DATABASE_URL: A })).toBe(A)
   })
 
+  it('runs the app pooled and migrations direct when only those names exist', () => {
+    const env = { DATABASE_URL: A, DATABASE_URL_POOLED: B }
+    expect(databaseUrl(env)).toBe(B)
+    expect(directDatabaseUrl(env)).toBe(A)
+  })
+
   it('skips urls the driver cannot use', () => {
     const env = { DATABASE_URL: 'prisma+postgres://x', POSTGRES_URL: B }
     expect(databaseUrl(env)).toBe(B)

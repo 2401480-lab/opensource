@@ -20,6 +20,7 @@ function firstPostgresUrl(env: Env, names: string[]): string | undefined {
 export function databaseUrl(env: Env = process.env): string | undefined {
   return firstPostgresUrl(env, [
     'POSTGRES_PRISMA_URL',
+    'DATABASE_URL_POOLED',
     'DATABASE_URL',
     'POSTGRES_URL',
   ])
@@ -27,10 +28,12 @@ export function databaseUrl(env: Env = process.env): string | undefined {
 
 /** What migrations connect with: a direct connection when there is one. */
 export function directDatabaseUrl(env: Env = process.env): string | undefined {
-  return (
-    firstPostgresUrl(env, [
-      'POSTGRES_URL_NON_POOLING',
-      'DATABASE_URL_UNPOOLED',
-    ]) ?? databaseUrl(env)
-  )
+  return firstPostgresUrl(env, [
+    'POSTGRES_URL_NON_POOLING',
+    'DATABASE_URL_UNPOOLED',
+    'POSTGRES_PRISMA_URL',
+    'DATABASE_URL',
+    'POSTGRES_URL',
+    'DATABASE_URL_POOLED',
+  ])
 }
