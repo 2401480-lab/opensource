@@ -4,6 +4,7 @@ import {
   recordQuery,
 } from '@/lib/perf-instrumentation'
 import { PrismaPg } from '@prisma/adapter-pg'
+import { databaseUrl } from '../../prisma/database-url'
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }
 
@@ -11,7 +12,7 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }
 // We use the `pg` adapter with the pooled connection string.
 function createPrismaClient() {
   const adapter = new PrismaPg({
-    connectionString: process.env['POSTGRES_PRISMA_URL'],
+    connectionString: databaseUrl(),
   })
   const client = new PrismaClient({
     adapter,

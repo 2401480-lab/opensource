@@ -17,7 +17,7 @@ Vercel 프로젝트 → Settings → General → Delete Project
 
 ## 2. DB 연결
 
-1. 프로젝트 → Storage → Neon을 만들어 이 프로젝트에 연결합니다.
+1. 프로젝트 → Storage → PostgreSQL(Neon 등)을 만들어 이 프로젝트에 연결합니다.
    **운영(Production)에만** 연결합니다. 설치할 때 마이그레이션이 실행되므로, 미리보기(Preview)에
    같은 DB를 연결하면 미리보기 빌드가 운영 DB의 구조를 바꿀 수 있습니다.
 2. Settings → Environment Variables에 아래 값이 있는지 확인합니다.
@@ -29,7 +29,8 @@ Vercel 프로젝트 → Settings → General → Delete Project
 | `BETTER_AUTH_SECRET` | 32자 이상의 새 비밀 키. `openssl rand -base64 32`로 생성 |
 | `DEFAULT_CURRENCY_CODE` | `KRW` |
 
-앞의 두 개가 다른 이름으로 들어왔으면 위 이름으로 직접 추가합니다.
+앞의 두 개는 `DATABASE_URL`, `POSTGRES_URL`, `DATABASE_URL_UNPOOLED`로 들어와 있어도 됩니다.
+(`prisma+postgres://`로 시작하는 주소는 쓸 수 없습니다.)
 `BASE_URL`은 넣지 않아도 운영 주소(`○○.vercel.app` 또는 연결한 도메인)를 자동으로 씁니다.
 운영 도메인이 여러 개면 사람들이 실제로 여는 주소를 `BASE_URL`에 넣습니다.
 로그인은 이 주소에서만 됩니다.

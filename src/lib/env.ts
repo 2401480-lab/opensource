@@ -1,4 +1,5 @@
 import { z, ZodIssueCode } from 'zod'
+import { databaseUrl, directDatabaseUrl } from '../../prisma/database-url'
 import { ANALYTICS_PROVIDER_IDS } from './analytics/provider-ids'
 
 const interpretEnvVarAsBool = (val: unknown): boolean => {
@@ -35,8 +36,16 @@ const interpretEnvVarAsList = (val: unknown): unknown =>
 
 const envSchema = z
   .object({
-    POSTGRES_URL_NON_POOLING: z.string().url(),
-    POSTGRES_PRISMA_URL: z.string().url(),
+    // Read through prisma/database-url.ts, which also accepts the names hosted
+    // databases use (DATABASE_URL and the like).
+    POSTGRES_URL_NON_POOLING: z.preprocess(
+      (value) => value || directDatabaseUrl(),
+      z.string().url(),
+    ),
+    POSTGRES_PRISMA_URL: z.preprocess(
+      (value) => value || databaseUrl(),
+      z.string().url(),
+    ),
     // Secret used to sign session cookies (better-auth). Required at runtime:
     // src/lib/auth.ts refuses to start without it outside of tests. Generate
     // one with `openssl rand -base64 32`; never commit it.
