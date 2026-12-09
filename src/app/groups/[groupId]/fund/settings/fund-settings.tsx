@@ -37,6 +37,9 @@ import { useCurrentGroup } from '../../current-group-context'
 type MemberAmount = { participantId: string; amount: string; reason: string }
 
 /** 회비 설정 (admins): turn the fund on or off, fee, due day, exceptions. */
+/** Empty instead of 0, so typing does not leave a leading 0 ("0123"). */
+const inputValue = (n: number) => (n === 0 ? '' : String(n))
+
 export function FundSettings() {
   const t = useTranslations('FundSettings')
   const locale = useLocale()
@@ -67,16 +70,16 @@ export function FundSettings() {
     const currency = getCurrencyFromGroup(group)
     const s = data.settings
     setEnabled(s.enabled)
-    setAmount(String(amountAsDecimal(s.amount, currency)))
+    setAmount(inputValue(amountAsDecimal(s.amount, currency)))
     setDueDay(String(s.dueDay))
     setStartMonth(s.startMonth ?? data.currentMonth)
-    setOpening(String(amountAsDecimal(s.openingBalance, currency)))
+    setOpening(inputValue(amountAsDecimal(s.openingBalance, currency)))
     setRestMonths(s.restMonths)
     setRestYear(Number(data.currentMonth.slice(0, 4)))
     setMemberAmounts(
       s.memberAmounts.map((m) => ({
         participantId: m.participantId,
-        amount: String(amountAsDecimal(m.amount, currency)),
+        amount: inputValue(amountAsDecimal(m.amount, currency)),
         reason: m.reason ?? '',
       })),
     )
@@ -175,6 +178,7 @@ export function FundSettings() {
                 <Input
                   id="fund-amount"
                   inputMode="decimal"
+                  placeholder="0"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                 />
@@ -212,6 +216,7 @@ export function FundSettings() {
                 <Input
                   id="fund-opening"
                   inputMode="decimal"
+                  placeholder="0"
                   value={opening}
                   onChange={(e) => setOpening(e.target.value)}
                 />
@@ -269,6 +274,7 @@ export function FundSettings() {
                   </Select>
                   <Input
                     inputMode="decimal"
+                    placeholder="0"
                     aria-label={t('memberAmount')}
                     value={m.amount}
                     onChange={(e) =>

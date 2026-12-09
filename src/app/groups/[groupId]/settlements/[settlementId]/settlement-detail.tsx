@@ -168,7 +168,22 @@ export function SettlementDetail({ settlementId }: { settlementId: string }) {
           </div>
         )}
 
-        {pending && currentlyOwed !== settlement.amount && (
+        {/* Partial transfer: pending requests are not counted yet, so the
+            rest is what is owed now minus this request. */}
+        {pending && currentlyOwed > settlement.amount && (
+          <p className="flex gap-2 text-sm rounded-md border p-3 bg-muted/50">
+            <Info className="w-4 h-4 flex-shrink-0 mt-0.5" />
+            <span>
+              {t('partialRemaining', {
+                from,
+                to,
+                amount: money(currentlyOwed - settlement.amount),
+              })}
+            </span>
+          </p>
+        )}
+        {/* Owing less than the request only happens when expenses changed. */}
+        {pending && currentlyOwed < settlement.amount && (
           <p className="flex gap-2 text-sm rounded-md border border-amber-300 p-3 bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100">
             <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
             <span>
