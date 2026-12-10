@@ -116,8 +116,9 @@ function SendMoneyContent({
   const { groupId, group } = useCurrentGroup()
   const { mutateAsync, isPending } =
     trpc.groups.settlements.request.useMutation()
-  const { data: account, isLoading: accountLoading } =
+  const { data: payTo, isLoading: accountLoading } =
     trpc.groups.paymentAccount.useQuery({ groupId, participantId: to })
+  const account = payTo?.account
   if (!group) return null
 
   const money = (value: number) =>
@@ -149,9 +150,17 @@ function SendMoneyContent({
               />
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground">
-              {t('noAccount', { name })}
-            </p>
+            <div
+              className="mt-1 rounded-md bg-muted/50 p-2 text-xs text-muted-foreground flex flex-col gap-2"
+              data-testid="no-account"
+            >
+              <span>
+                {payTo?.linked
+                  ? t('noAccount', { name })
+                  : t('notJoined', { name })}
+              </span>
+              {payTo?.linked && <AskAccountButton name={name} />}
+            </div>
           )}
         </Step>
         <Step n={2}>
@@ -206,6 +215,36 @@ function SendMoneyContent({
         <span>{t('disclaimer', { name })}</span>
       </p>
     </div>
+  )
+}
+
+/** Ask the recipient (in a chat app) to add where they want to be paid. */
+function AskAccountButton({ name }: { name: string }) {
+  const t = useTranslations('SendMoney')
+  const { toast } = useToast()
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      className="self-start"
+      onClick={async () => {
+        const url = `${window.location.origin}/account`
+        const text = t('askAccountText', { name })
+        if (navigator.share) {
+          try {
+            await navigator.share({ text, url })
+          } catch {
+            // Closed by the user.
+          }
+          return
+        }
+        const copied = await copyText(`${text}\n${url}`)
+        toast({ description: copied ? t('remindCopied') : `${text}\n${url}` })
+      }}
+    >
+      {t('askAccount')}
+    </Button>
   )
 }
 

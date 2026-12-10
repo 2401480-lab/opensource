@@ -959,8 +959,6 @@
     "transfer": "Transfer",
     "transferMeta": "{date} · {payer} sent {amount}",
     "alreadyExchanged": "Already exchanged",
-    "viewRequest": "View my transfer request",
-    "confirmReceipt": "Check if you received it",
     "waitingForSender": "You will get a request to confirm once {name} sends it.",
     "settledPeople": "Settled with {count} people",
     "noFlows": "Nothing to exchange",
@@ -1056,7 +1054,20 @@
     "statusPending": "Waiting for confirmation",
     "statusRecorded": "Recorded directly",
     "statusConfirmedByMe": "You confirmed receiving it",
-    "statusConfirmedByThem": "{name} confirmed receiving it"
+    "statusConfirmedByThem": "{name} confirmed receiving it",
+    "Todo": {
+      "send": "Send {amount} to {name} and you are done",
+      "sendHint": "Send money shows {name}'s account; record it right after you pay.",
+      "waiting": "You sent {amount} to {name} · waiting",
+      "waitingHint": "Settled once {name} confirms receiving it.",
+      "cancel": "Cancel request",
+      "theySent": "{name} says they sent you {amount}",
+      "theySentHint": "Check your account, then confirm.",
+      "received": "I received {amount}",
+      "notReceived": "I did not get it",
+      "confirmed": "Confirmed.",
+      "canceled": "Request canceled."
+    }
   },
   "Fund": {
     "title": "Fund",
@@ -1161,7 +1172,7 @@
     "description": "Send it from your own bank or payment app. Then record it here and the recipient confirms.",
     "amountLabel": "To send",
     "step1": "Send it to {name} from your bank or payment app.",
-    "noAccount": "{name} has not added an account yet. Ask them for it.",
+    "noAccount": "{name} has not added an account yet.",
     "step2": "Then tap here.",
     "confirm": "I sent {amount}",
     "moreOptions": "Change the amount or date, or add a note or proof",
@@ -1170,7 +1181,10 @@
     "remind": "Remind",
     "remindText": "{name}, please send {amount} for \"{group}\". Then tap Send money → I sent it in the app.",
     "remindCopied": "Reminder copied. Paste it in your group chat.",
-    "accountOf": "{name}'s account"
+    "accountOf": "{name}'s account",
+    "notJoined": "{name} has not joined the app, so there is no account. Ask them for it.",
+    "askAccount": "Ask them to add it",
+    "askAccountText": "{name}, please add where to pay you under My account → Where to pay me, so people can copy it."
   },
   "PaymentAccount": {
     "title": "Where to pay me",

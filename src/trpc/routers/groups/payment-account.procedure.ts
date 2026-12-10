@@ -13,6 +13,7 @@ export const getPaymentAccountProcedure = groupProcedure
     const participant = await prisma.participant.findFirst({
       where: { id: input.participantId, groupId: input.groupId },
       select: {
+        userId: true,
         user: {
           select: {
             paymentAccount: {
@@ -27,5 +28,10 @@ export const getPaymentAccountProcedure = groupProcedure
         },
       },
     })
-    return participant?.user?.paymentAccount ?? null
+    return {
+      // false: nobody has claimed this participant, so nobody can add an
+      // account for them (accounts are never entered on someone's behalf).
+      linked: !!participant?.userId,
+      account: participant?.user?.paymentAccount ?? null,
+    }
   })

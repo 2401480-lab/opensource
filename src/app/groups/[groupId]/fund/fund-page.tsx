@@ -156,7 +156,7 @@ export function FundPage() {
         </p>
       )}
 
-      {myRow?.state === 'UNPAID' && hasPaymentDetails(data.account) && (
+      {hasPaymentDetails(data.account) && (
         <PaymentDetailsCard details={data.account} label={t('payTo')} />
       )}
       {isAdmin && !hasPaymentDetails(data.account) && (

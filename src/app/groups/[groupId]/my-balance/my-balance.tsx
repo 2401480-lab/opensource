@@ -26,7 +26,8 @@ import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { useCurrentGroup } from '../current-group-context'
-import { RemindButton, SendMoneyButton } from '../send-money'
+import { RemindButton } from '../send-money'
+import { TodoCards } from './todo-cards'
 
 type Direction = 'send' | 'receive'
 type Money = (amount: number) => string
@@ -208,6 +209,17 @@ export function MyBalance() {
                     ? t('todoSend')
                     : t('todoBoth')}
             </p>
+
+            <TodoCards
+              me={me}
+              groupId={groupId}
+              toSend={toSend}
+              pending={pending.filter(
+                (s) => s.fromParticipantId === me || s.toParticipantId === me,
+              )}
+              nameOf={nameOf}
+              money={money}
+            />
 
             <TotalBreakdown
               paid={ledger.paid}
@@ -727,19 +739,11 @@ function PersonRow({
         </div>
       </details>
 
-      {pendingId ? (
-        <Button asChild size="sm" variant="outline" className="mb-3 ml-11">
-          <Link href={`/groups/${groupId}/settlements/${pendingId}`}>
-            {direction === 'send' ? t('viewRequest') : t('confirmReceipt')}
-          </Link>
-        </Button>
-      ) : direction === 'send' && after < 0 ? (
-        <SendMoneyButton to={id} amount={-after} className="mb-3 ml-11" />
-      ) : direction === 'receive' && after > 0 ? (
+      {!pendingId && direction === 'receive' && after > 0 && (
         <div className="mb-3 ml-11">
           <RemindButton from={id} amount={after} />
         </div>
-      ) : null}
+      )}
     </li>
   )
 }
