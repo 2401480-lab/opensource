@@ -48,19 +48,31 @@ test('explains per person which expenses make up the amounts', async ({
   await expect(page.getByTestId('my-balance-receive-total')).toHaveText(
     money(18),
   )
+  // Why: Carol owes Alice 18 + 22 = 40 per person, but pays Bob the 22
+  // that Alice owes him.
+  const why = page.getByTestId('my-balance-simplified')
+  await expect(why.getByTestId('my-balance-flow-before')).toContainText(
+    `Alice→Bob${money(22)}`,
+  )
+  await expect(why.getByTestId('my-balance-flow-after')).toContainText(
+    `Carol→Alice${money(18)}`,
+  )
+  await expect(why).toContainText(
+    `Instead of receiving ${money(22)} from Carol, you send Bob ${money(22)} less.`,
+  )
+  await expect(why).toContainText(`In exchange, Carol sends Bob ${money(22)}.`)
+
   await page.getByRole('tab', { name: /To send/ }).click()
   const bob = page.getByTestId('my-balance-person').filter({ hasText: 'Bob' })
   await expect(bob).toContainText(`To Bob${money(22)}`)
   await expect(
-    bob.getByTestId('my-balance-item').filter({ hasText: 'My share of Lunch' }),
-  ).toContainText(`+${money(32)}`)
+    bob.getByTestId('my-balance-item').filter({ hasText: 'Lunch' }),
+  ).toContainText(`Bob paid ${money(96)} ÷ 3`)
   await expect(
-    bob
-      .getByTestId('my-balance-item')
-      .filter({ hasText: "Bob's share of Snacks" }),
-  ).toContainText(`−${money(10)}`)
-  await expect(page.getByTestId('my-balance-simplified')).toContainText(
-    'You do not actually need to send anything.',
+    bob.getByTestId('my-balance-item').filter({ hasText: 'Lunch' }),
+  ).toContainText(money(32))
+  await expect(bob.getByTestId('my-balance-person-formula')).toHaveText(
+    `${money(32)} − ${money(10)} = to send ${money(22)}`,
   )
 
   await page.getByRole('tab', { name: /To receive/ }).click()
@@ -69,7 +81,8 @@ test('explains per person which expenses make up the amounts', async ({
     .filter({ hasText: 'Carol' })
   await expect(carol).toContainText(`From Carol${money(40)}`)
   await expect(carol.getByTestId('my-balance-item')).toHaveCount(2)
-  await expect(page.getByTestId('my-balance-simplified')).toContainText(
-    `Receive ${money(18)} from Carol`,
-  )
+
+  // Each item opens its expense.
+  await carol.getByTestId('my-balance-item').filter({ hasText: 'Taxi' }).click()
+  await page.waitForURL(new RegExp(`/groups/${groupId}/expenses/.+/edit$`))
 })

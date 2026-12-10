@@ -11,17 +11,24 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { LedgerItem, LedgerPerson } from '@/lib/my-ledger'
+import {
+  explainSimplification,
+  type Simplification,
+} from '@/lib/simplification'
 import { formatCurrency, getCurrencyFromGroup } from '@/lib/utils'
 import { trpc } from '@/trpc/client'
+import { ArrowRight, ChevronRight } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import { useCurrentGroup } from '../current-group-context'
 
 type Direction = 'send' | 'receive'
 
 /**
  * "내 정산 상세": per person, which expenses and transfers make up what the
- * signed-in member has to send or receive.
+ * signed-in member has to send or receive, step by step, and why the actual
+ * transfers can differ from those per-person amounts.
  */
 export function MyBalance() {
   const t = useTranslations('MyBalance')
@@ -46,9 +53,11 @@ export function MyBalance() {
 
   const currency = getCurrencyFromGroup(group)
   const money = (amount: number) => formatCurrency(currency, amount, locale)
-  const nameOf = (id: string) =>
-    group.participants.find((p) => p.id === id)?.name ?? t('someone')
   const me = data.participantId
+  const nameOf = (id: string) =>
+    id === me
+      ? t('me')
+      : (group.participants.find((p) => p.id === id)?.name ?? t('someone'))
   const { ledger, toSend, toReceive } = data
   const totalToSend = toSend.reduce((sum, r) => sum + r.amount, 0)
   const totalToReceive = toReceive.reduce((sum, r) => sum + r.amount, 0)
@@ -59,42 +68,24 @@ export function MyBalance() {
   const sendPeople = ledger.people.filter((p) => p.net < 0)
   const receivePeople = ledger.people.filter((p) => p.net > 0)
   const settledPeople = ledger.people.filter((p) => p.net === 0)
+  const simplification = explainSimplification(
+    me,
+    ledger.people,
+    data.reimbursements,
+  )
 
-  // The suggested transfers can route money through other people to need
-  // fewer transfers; say so when they differ from the per-person amounts.
-  const sameAs = (
-    people: LedgerPerson[],
-    transfers: { amount: number; other: string }[],
-  ) =>
-    people.length === transfers.length &&
-    people.every((p) =>
-      transfers.some(
-        (r) => r.other === p.participantId && r.amount === Math.abs(p.net),
-      ),
-    )
-  const sendTransfers = toSend.map((r) => ({ amount: r.amount, other: r.to }))
-  const receiveTransfers = toReceive.map((r) => ({
-    amount: r.amount,
-    other: r.from,
-  }))
-
-  const tabs: {
-    id: Direction
-    total: number
-    people: LedgerPerson[]
-    transfers: { amount: number; other: string }[]
-  }[] = [
+  const tabs = [
     {
-      id: 'send',
+      id: 'send' as const,
       total: totalToSend,
       people: sendPeople,
-      transfers: sendTransfers,
+      transfers: toSend.map((r) => ({ amount: r.amount, other: r.to })),
     },
     {
-      id: 'receive',
+      id: 'receive' as const,
       total: totalToReceive,
       people: receivePeople,
-      transfers: receiveTransfers,
+      transfers: toReceive.map((r) => ({ amount: r.amount, other: r.from })),
     },
   ]
 
@@ -140,6 +131,16 @@ export function MyBalance() {
         </CardContent>
       </Card>
 
+      {simplification && (
+        <SimplificationCard
+          simplification={simplification}
+          me={me}
+          net={ledger.net}
+          nameOf={nameOf}
+          money={money}
+        />
+      )}
+
       <Tabs
         defaultValue={
           totalToSend > 0 || totalToReceive === 0 ? 'send' : 'receive'
@@ -169,39 +170,6 @@ export function MyBalance() {
             value={tab.id}
             className="flex flex-col gap-3"
           >
-            {!sameAs(tab.people, tab.transfers) && (
-              <div
-                className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950 p-3 text-sm flex flex-col gap-1"
-                data-testid="my-balance-simplified"
-              >
-                <p className="font-medium">{t('simplifiedTitle')}</p>
-                {tab.transfers.length === 0 && (
-                  <p>
-                    {tab.id === 'send'
-                      ? t('simplifiedNoneToSend')
-                      : t('simplifiedNoneToReceive')}
-                  </p>
-                )}
-                <ul>
-                  {tab.transfers.map((r) => (
-                    <li key={r.other}>
-                      {tab.id === 'send'
-                        ? t('sendTo', {
-                            name: nameOf(r.other),
-                            amount: money(r.amount),
-                          })
-                        : t('receiveFrom', {
-                            name: nameOf(r.other),
-                            amount: money(r.amount),
-                          })}
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-xs text-muted-foreground">
-                  {t('simplifiedDescription')}
-                </p>
-              </div>
-            )}
             {tab.people.length === 0 ? (
               <p className="text-sm text-muted-foreground px-1 py-4">
                 {tab.id === 'send' ? t('noneToSend') : t('noneToReceive')}
@@ -241,15 +209,15 @@ export function MyBalance() {
           <summary className="cursor-pointer font-medium">
             {t('settledPeople', { count: settledPeople.length })}
           </summary>
-          <div className="mt-3 flex flex-col gap-3">
+          <div className="mt-3 flex flex-col gap-4">
             {settledPeople.map((person) => (
               <div key={person.participantId}>
                 <p className="font-medium">{nameOf(person.participantId)}</p>
-                <ItemList
-                  items={[...person.expenses, ...person.transfers]}
-                  other={nameOf(person.participantId)}
+                <Breakdown
+                  person={person}
                   direction="receive"
                   me={me}
+                  groupId={groupId}
                   nameOf={nameOf}
                   money={money}
                 />
@@ -259,6 +227,165 @@ export function MyBalance() {
         </details>
       )}
     </>
+  )
+}
+
+/**
+ * Why the actual transfers differ from the per-person amounts: both side by
+ * side, then one sentence per amount moved from one person to another.
+ */
+function SimplificationCard({
+  simplification,
+  me,
+  net,
+  nameOf,
+  money,
+}: {
+  simplification: Simplification
+  me: string
+  net: number
+  nameOf: (id: string) => string
+  money: (amount: number) => string
+}) {
+  const t = useTranslations('MyBalance')
+  const { changes, shifts, transfersBefore, transfersAfter } = simplification
+  const flow = (other: string, amount: number) =>
+    amount > 0
+      ? { from: other, to: me, amount }
+      : { from: me, to: other, amount: -amount }
+  const before = changes
+    .filter((c) => c.before !== 0)
+    .map((c) => flow(c.participantId, c.before))
+  const after = changes
+    .filter((c) => c.after !== 0)
+    .map((c) => flow(c.participantId, c.after))
+  const via = shifts.filter((s) => s.via)
+
+  return (
+    <Card
+      className="border-amber-300 bg-amber-50 dark:bg-amber-950"
+      data-testid="my-balance-simplified"
+    >
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">{t('whyTitle')}</CardTitle>
+        <CardDescription>{t('whyDescription')}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 text-sm">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FlowList title={t('beforeTitle')} testId="my-balance-flow-before">
+            {before.map((f) => (
+              <FlowRow
+                key={`${f.from}-${f.to}`}
+                from={nameOf(f.from)}
+                to={nameOf(f.to)}
+                amount={money(f.amount)}
+              />
+            ))}
+            {before.length === 0 && <li>{t('noFlows')}</li>}
+          </FlowList>
+          <FlowList title={t('afterTitle')} testId="my-balance-flow-after">
+            {after.map((f) => (
+              <FlowRow
+                key={`${f.from}-${f.to}`}
+                from={nameOf(f.from)}
+                to={nameOf(f.to)}
+                amount={money(f.amount)}
+              />
+            ))}
+            {after.length === 0 && <li>{t('noFlows')}</li>}
+            {via.map((s) => (
+              <FlowRow
+                key={`via-${s.from}-${s.to}`}
+                from={nameOf(s.from)}
+                to={nameOf(s.to)}
+                amount={t('flowIncluded', { amount: money(s.amount) })}
+                muted
+              />
+            ))}
+          </FlowList>
+        </div>
+
+        <ul className="flex flex-col gap-1.5" data-testid="my-balance-shifts">
+          {shifts.map((s) => {
+            const values = {
+              from: nameOf(s.from),
+              to: nameOf(s.to),
+              amount: money(s.amount),
+            }
+            return (
+              <li key={`${s.from}-${s.to}`} className="flex flex-col">
+                <span>{t(`shift.${s.kind}`, values)}</span>
+                {s.kind !== 'send-receive' && (
+                  <span className="text-muted-foreground">
+                    {s.via ? t('via', values) : t('viaUnknown', values)}
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+
+        <p className="text-xs text-muted-foreground">
+          {transfersAfter < transfersBefore &&
+            t('fewerTransfers', {
+              before: transfersBefore,
+              after: transfersAfter,
+            })}{' '}
+          {t('sameTotal', {
+            label: net >= 0 ? t('netReceive') : t('netSend'),
+            amount: money(Math.abs(net)),
+          })}
+        </p>
+      </CardContent>
+    </Card>
+  )
+}
+
+function FlowList({
+  title,
+  testId,
+  children,
+}: {
+  title: string
+  testId: string
+  children: ReactNode
+}) {
+  return (
+    <div className="rounded-md bg-background/70 p-3">
+      <p className="text-xs font-medium text-muted-foreground mb-1.5">
+        {title}
+      </p>
+      <ul className="flex flex-col gap-1" data-testid={testId}>
+        {children}
+      </ul>
+    </div>
+  )
+}
+
+function FlowRow({
+  from,
+  to,
+  amount,
+  muted,
+}: {
+  from: string
+  to: string
+  amount: string
+  muted?: boolean
+}) {
+  return (
+    <li
+      className={`flex items-center gap-1.5 ${
+        muted ? 'text-muted-foreground' : ''
+      }`}
+    >
+      <span className="truncate">{from}</span>
+      <ArrowRight className="w-3.5 h-3.5 flex-shrink-0" aria-label="→" />
+      <span className="truncate">{to}</span>
+      <span className="ml-auto pl-2 tabular-nums whitespace-nowrap font-medium">
+        {amount}
+      </span>
+    </li>
   )
 }
 
@@ -306,29 +433,14 @@ function PersonCard({
         </span>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <ItemList
-          items={person.expenses}
-          other={name}
+        <Breakdown
+          person={person}
           direction={direction}
           me={me}
+          groupId={groupId}
           nameOf={nameOf}
           money={money}
         />
-        {person.transfers.length > 0 && (
-          <div className="flex flex-col gap-1">
-            <p className="text-xs font-medium text-muted-foreground">
-              {t('alreadyExchanged')}
-            </p>
-            <ItemList
-              items={person.transfers}
-              other={name}
-              direction={direction}
-              me={me}
-              nameOf={nameOf}
-              money={money}
-            />
-          </div>
-        )}
 
         {pendingId ? (
           <Button asChild size="sm" className="self-start">
@@ -355,23 +467,117 @@ function PersonCard({
 }
 
 /**
- * Expenses or transfers with one person. Amounts are signed from the point of
- * view of the tab: on "to send", + adds to what I send; on "to receive", +
- * adds to what I receive.
+ * The calculation with one person: what I pay for their expenses, what they
+ * pay for mine, transfers already made, and the subtraction that gives the
+ * amount. Terms are signed from the point of view of the tab: on "to send",
+ * + adds to what I send; on "to receive", + adds to what I receive.
  */
-function ItemList({
-  items,
-  other,
+function Breakdown({
+  person,
   direction,
   me,
+  groupId,
+  nameOf,
+  money,
+}: {
+  person: LedgerPerson
+  direction: Direction
+  me: string
+  groupId: string
+  nameOf: (id: string) => string
+  money: (amount: number) => string
+}) {
+  const t = useTranslations('MyBalance')
+  const name = nameOf(person.participantId)
+  const sign = direction === 'send' ? -1 : 1
+  const sum = (items: LedgerItem[]) =>
+    items.reduce((total, item) => total + item.effect, 0)
+
+  const groups = [
+    {
+      id: 'mine',
+      title: t('groupMine', { name }),
+      items: person.expenses.filter((item) => item.paidById !== me),
+    },
+    {
+      id: 'theirs',
+      title: t('groupTheirs', { name }),
+      items: person.expenses.filter((item) => item.paidById === me),
+    },
+    {
+      id: 'transfers',
+      title: t('alreadyExchanged'),
+      items: person.transfers,
+    },
+  ]
+    .filter((g) => g.items.length > 0)
+    .map((g) => ({ ...g, term: sign * sum(g.items) }))
+  // What adds to the amount first, then what is taken off.
+  const terms = groups
+    .filter((g) => g.id !== 'transfers')
+    .sort((a, b) => b.term - a.term)
+    .concat(groups.filter((g) => g.id === 'transfers'))
+  const result = sign * person.net
+
+  return (
+    <div className="flex flex-col gap-3">
+      {terms.map((g) => (
+        <div key={g.id} className="flex flex-col">
+          <p className="text-xs font-medium text-muted-foreground">{g.title}</p>
+          <ItemList
+            items={g.items}
+            me={me}
+            groupId={groupId}
+            nameOf={nameOf}
+            money={money}
+          />
+          {g.items.length > 1 && (
+            <p className="flex justify-between border-t pt-1 text-sm">
+              <span className="text-muted-foreground">{t('subtotal')}</span>
+              <span className="tabular-nums">{money(Math.abs(g.term))}</span>
+            </p>
+          )}
+        </div>
+      ))}
+      {terms.length > 1 && (
+        <p
+          className="rounded-md bg-muted/50 px-3 py-2 text-sm tabular-nums"
+          data-testid="my-balance-person-formula"
+        >
+          {terms.map((g, i) => (
+            <span key={g.id}>
+              {i === 0 ? (g.term < 0 ? '−' : '') : g.term < 0 ? ' − ' : ' + '}
+              {money(Math.abs(g.term))}
+            </span>
+          ))}{' '}
+          <span className="font-semibold">
+            {result === 0
+              ? t('formulaSettled')
+              : result > 0
+                ? direction === 'send'
+                  ? t('formulaSend', { amount: money(result) })
+                  : t('formulaReceive', { amount: money(result) })
+                : direction === 'send'
+                  ? t('formulaReceive', { amount: money(-result) })
+                  : t('formulaSend', { amount: money(-result) })}
+          </span>
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Expenses or transfers with one person, each linking to the expense. */
+function ItemList({
+  items,
+  me,
+  groupId,
   nameOf,
   money,
 }: {
   items: LedgerItem[]
-  /** Name of the other person. */
-  other: string
-  direction: Direction
   me: string
+  groupId: string
   nameOf: (id: string) => string
   money: (amount: number) => string
 }) {
@@ -385,44 +591,43 @@ function ItemList({
     })
 
   return (
-    <ul className="flex flex-col divide-y text-sm border-t">
+    <ul className="flex flex-col divide-y text-sm">
       {items.map((item) => {
-        const value = direction === 'send' ? -item.effect : item.effect
         const isTransfer = item.myShare === 0 && item.theirShare === 0
-        const payer = item.paidById === me ? t('me') : nameOf(item.paidById)
+        const values = {
+          date: day(item.date),
+          payer: item.paidById === me ? t('me') : nameOf(item.paidById),
+          amount: money(item.amount),
+          count: item.splitCount,
+        }
+        const meta = isTransfer
+          ? t('transferMeta', values)
+          : item.splitMode === 'EVENLY'
+            ? item.amount % item.splitCount === 0
+              ? t('expenseEvenly', values)
+              : t('expenseEvenlyRounded', values)
+            : item.splitMode === 'BY_SHARES'
+              ? t('expenseByShares', values)
+              : item.splitMode === 'BY_PERCENTAGE'
+                ? t('expenseByPercentage', values)
+                : t('expenseByAmount', values)
         return (
-          <li
-            key={item.expenseId}
-            className="flex justify-between gap-3 py-2"
-            data-testid="my-balance-item"
-          >
-            <div className="flex flex-col min-w-0">
-              <span className="truncate">
-                {isTransfer
-                  ? t('transfer')
-                  : item.paidById === me
-                    ? t('theirShareOf', { title: item.title, name: other })
-                    : t('myShareOf', { title: item.title })}
+          <li key={item.expenseId} data-testid="my-balance-item">
+            <Link
+              href={`/groups/${groupId}/expenses/${item.expenseId}/edit`}
+              className="flex items-center justify-between gap-3 py-2 -mx-1 px-1 rounded hover:bg-accent"
+            >
+              <div className="flex flex-col min-w-0">
+                <span className="truncate">
+                  {isTransfer ? t('transfer') : item.title}
+                </span>
+                <span className="text-xs text-muted-foreground">{meta}</span>
+              </div>
+              <span className="flex items-center gap-1 font-medium tabular-nums whitespace-nowrap">
+                {money(Math.abs(item.effect))}
+                <ChevronRight className="w-4 h-4 text-muted-foreground" />
               </span>
-              <span className="text-xs text-muted-foreground">
-                {isTransfer
-                  ? t('transferMeta', {
-                      date: day(item.date),
-                      payer,
-                      amount: money(item.amount),
-                    })
-                  : t('expenseMeta', {
-                      date: day(item.date),
-                      payer,
-                      amount: money(item.amount),
-                      count: item.splitCount,
-                    })}
-              </span>
-            </div>
-            <span className="font-medium tabular-nums whitespace-nowrap">
-              {value > 0 ? '+' : '−'}
-              {money(Math.abs(value))}
-            </span>
+            </Link>
           </li>
         )
       })}

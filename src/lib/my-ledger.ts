@@ -37,6 +37,8 @@ export type LedgerItem = {
   theirShare: number
   /** Number of people the expense is split between. */
   splitCount: number
+  /** How the expense is split, to show the calculation. */
+  splitMode: SplitMode
   /** + the other person owes the member more, − the member owes them more. */
   effect: number
 }
@@ -116,6 +118,7 @@ export function getMyLedger(expenses: LedgerExpense[], meId: string): MyLedger {
         myShare: expense.isReimbursement ? 0 : myShare,
         theirShare: expense.isReimbursement ? 0 : theirShare,
         splitCount,
+        splitMode: expense.splitMode,
         effect,
       }
       if (expense.isReimbursement) person.transfers.push(item)
