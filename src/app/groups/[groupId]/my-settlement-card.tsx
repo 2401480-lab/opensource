@@ -11,6 +11,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatCurrency, getCurrencyFromGroup } from '@/lib/utils'
 import { trpc } from '@/trpc/client'
+import { CreditCard } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useCurrentGroup } from './current-group-context'
@@ -35,6 +36,8 @@ export function MySettlementCard({
     groupId,
   })
   const me = groupData?.me
+  const { data: myAccount, isLoading: accountLoading } =
+    trpc.account.paymentAccount.useQuery()
 
   if (!group || !me || !data || !settlementsData) {
     return (
@@ -154,6 +157,19 @@ export function MySettlementCard({
             {t(status)}
           </span>
         </p>
+
+        {toReceive.length > 0 && !accountLoading && !myAccount && (
+          <p
+            className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+            data-testid="add-account-hint"
+          >
+            <CreditCard className="w-4 h-4" />
+            <span>{t('addAccountHint')}</span>
+            <Link href="/account" className="underline underline-offset-2">
+              {t('addAccount')}
+            </Link>
+          </p>
+        )}
 
         {toConfirm.length > 0 && (
           <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950 p-3 flex flex-col gap-2">

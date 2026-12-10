@@ -5,8 +5,10 @@ import {
   requestFundPayment,
   respondFundPayment,
   setFundPaymentByAdmin,
+  updateFundAccount,
   updateFundSettings,
 } from '@/lib/fund'
+import { bankAccountSchema } from '@/lib/payment-account'
 import {
   createTRPCRouter,
   groupOwnerProcedure,
@@ -140,5 +142,12 @@ export const groupFundRouter = createTRPCRouter({
     )
     .mutation(({ input: { groupId, ...settings } }) =>
       run(() => updateFundSettings(groupId, settings)),
+    ),
+
+  /** 회비 계좌: owner only; logged in the activity feed. */
+  updateAccount: groupOwnerProcedure
+    .input(bankAccountSchema)
+    .mutation(({ ctx, input: { groupId, ...account } }) =>
+      run(() => updateFundAccount(groupId, ctx.actor, account)),
     ),
 })

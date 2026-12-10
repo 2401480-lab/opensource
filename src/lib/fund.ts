@@ -97,6 +97,9 @@ export async function getFundOverview(
       fundDueDay: true,
       fundStartMonth: true,
       fundOpeningBalance: true,
+      fundBankName: true,
+      fundAccountNumber: true,
+      fundAccountHolder: true,
       participants: {
         where: { userId: { not: null } },
         select: { id: true, name: true },
@@ -188,6 +191,11 @@ export async function getFundOverview(
       openingBalance: group.fundOpeningBalance,
       memberAmounts: group.fundMemberAmounts,
       restMonths: [...restMonths],
+    },
+    account: {
+      bankName: group.fundBankName,
+      accountNumber: group.fundAccountNumber,
+      accountHolder: group.fundAccountHolder,
     },
     currentMonth,
     months,
@@ -434,4 +442,40 @@ export async function isFundEnabled(groupId: string) {
     select: { fundEnabled: true },
   })
   return group?.fundEnabled === true
+}
+
+/**
+ * 회비 계좌: changed by the group owner only (checked by the caller's
+ * groupOwnerProcedure), and every change is written to the activity log so
+ * members can see who changed where the money goes.
+ */
+export async function updateFundAccount(
+  groupId: string,
+  actor: { participantId: string; userId: string },
+  account: {
+    bankName: string | null
+    accountNumber: string | null
+    accountHolder: string | null
+  },
+) {
+  await prisma.$transaction([
+    prisma.group.update({
+      where: { id: groupId },
+      data: {
+        fundBankName: account.bankName,
+        fundAccountNumber: account.accountNumber,
+        fundAccountHolder: account.accountHolder,
+      },
+    }),
+    prisma.activity.create({
+      data: {
+        id: randomId(),
+        groupId,
+        activityType: 'UPDATE_FUND_ACCOUNT',
+        participantId: actor.participantId,
+        actorUserId: actor.userId,
+      },
+    }),
+  ])
+  return account
 }

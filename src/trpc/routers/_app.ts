@@ -1,3 +1,4 @@
+import { accountRouter } from '@/trpc/routers/account'
 import { categoriesRouter } from '@/trpc/routers/categories'
 import { groupsRouter } from '@/trpc/routers/groups'
 import { membershipRouter } from '@/trpc/routers/membership'
@@ -8,6 +9,7 @@ export const appRouter = createTRPCRouter({
   groups: groupsRouter,
   categories: categoriesRouter,
   membership: membershipRouter,
+  account: accountRouter,
 })
 
 export type AppRouter = typeof appRouter

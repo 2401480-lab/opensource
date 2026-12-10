@@ -1,5 +1,6 @@
 'use client'
 
+import { PaymentDetailsCard } from '@/components/payment-details-card'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -18,7 +19,9 @@ import {
   DrawerTrigger,
 } from '@/components/ui/drawer'
 import { useToast } from '@/components/ui/use-toast'
+import { copyText } from '@/lib/copy-text'
 import { useMediaQuery } from '@/lib/hooks'
+import { hasPaymentDetails } from '@/lib/payment-account'
 import { formatCurrency, getCurrencyFromGroup } from '@/lib/utils'
 import { trpc } from '@/trpc/client'
 import { Info, Loader2, Megaphone, Send } from 'lucide-react'
@@ -113,6 +116,8 @@ function SendMoneyContent({
   const { groupId, group } = useCurrentGroup()
   const { mutateAsync, isPending } =
     trpc.groups.settlements.request.useMutation()
+  const { data: account, isLoading: accountLoading } =
+    trpc.groups.paymentAccount.useQuery({ groupId, participantId: to })
   if (!group) return null
 
   const money = (value: number) =>
@@ -134,7 +139,20 @@ function SendMoneyContent({
       <ol className="flex flex-col gap-3">
         <Step n={1}>
           <p>{t('step1', { name })}</p>
-          <p className="text-xs text-muted-foreground">{t('noAccount')}</p>
+          {accountLoading ? (
+            <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+          ) : hasPaymentDetails(account) ? (
+            <div className="mt-1">
+              <PaymentDetailsCard
+                details={account!}
+                label={t('accountOf', { name })}
+              />
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {t('noAccount', { name })}
+            </p>
+          )}
         </Step>
         <Step n={2}>
           <p>{t('step2')}</p>
@@ -242,8 +260,10 @@ export function RemindButton({
           }
           return
         }
-        await navigator.clipboard.writeText(`${text}\n${url}`)
-        toast({ description: t('remindCopied') })
+        const copied = await copyText(`${text}\n${url}`)
+        toast({
+          description: copied ? t('remindCopied') : `${text}\n${url}`,
+        })
       }}
     >
       <Megaphone className="w-4 h-4 mr-1.5" />

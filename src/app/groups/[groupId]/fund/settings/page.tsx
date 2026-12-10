@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server'
+import { FundAccountForm } from './fund-account-form'
 import { FundSettings } from './fund-settings'
 
 export async function generateMetadata() {
@@ -7,5 +8,10 @@ export async function generateMetadata() {
 }
 
 export default function GroupFundSettingsPage() {
-  return <FundSettings />
+  return (
+    <>
+      <FundSettings />
+      <FundAccountForm />
+    </>
+  )
 }

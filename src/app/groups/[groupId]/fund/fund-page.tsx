@@ -1,5 +1,6 @@
 'use client'
 
+import { PaymentDetailsCard } from '@/components/payment-details-card'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -10,6 +11,7 @@ import {
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { hasPaymentDetails } from '@/lib/payment-account'
 import { cn, formatCurrency, getCurrencyFromGroup } from '@/lib/utils'
 import { trpc } from '@/trpc/client'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -151,6 +153,24 @@ export function FundPage() {
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
+        </p>
+      )}
+
+      {myRow?.state === 'UNPAID' && hasPaymentDetails(data.account) && (
+        <PaymentDetailsCard details={data.account} label={t('payTo')} />
+      )}
+      {isAdmin && !hasPaymentDetails(data.account) && (
+        <p
+          className="text-xs text-muted-foreground"
+          data-testid="fund-account-hint"
+        >
+          {t('noAccountAdmin')}{' '}
+          <Link
+            href={`/groups/${groupId}/fund/settings`}
+            className="underline underline-offset-2"
+          >
+            {t('openSettings')}
+          </Link>
         </p>
       )}
 

@@ -523,7 +523,8 @@
     "settlementRejected": "<strong>{participant}</strong> said they did not receive {amount} from {from}.",
     "settlementCanceled": "<strong>{participant}</strong> canceled their transfer of {amount} to {to}.",
     "roleChangedOwner": "<strong>{participant}</strong> made {target} an admin.",
-    "roleChangedMember": "<strong>{participant}</strong> made {target} a member."
+    "roleChangedMember": "<strong>{participant}</strong> made {target} a member.",
+    "fundAccountUpdated": "<strong>{participant}</strong> changed the fund account."
   },
   "Information": {
     "title": "Information",
@@ -815,7 +816,9 @@
       "toConfirmInline": "(check the request)",
       "toConfirm": "{count, plural, one {# transfer is} other {# transfers are}} waiting for your confirmation.",
       "confirmFrom": "Did you receive {amount} from {name}?",
-      "detailLink": "See the details"
+      "detailLink": "See the details",
+      "addAccountHint": "Add your account so people can copy it when they pay you.",
+      "addAccount": "Add account"
     },
     "Suggested": {
       "title": "Transfers to make",
@@ -1116,7 +1119,9 @@
       "ALREADY_REQUESTED": "You already said you paid.",
       "EXEMPT": "You are exempt this month.",
       "generic": "Something went wrong. Please try again."
-    }
+    },
+    "payTo": "Send the fee to",
+    "noAccountAdmin": "Add the fund account so members can copy it."
   },
   "FundSettings": {
     "title": "Fund settings",
@@ -1156,7 +1161,7 @@
     "description": "Send it from your own bank or payment app. Then record it here and the recipient confirms.",
     "amountLabel": "To send",
     "step1": "Send it to {name} from your bank or payment app.",
-    "noAccount": "Ask them for their account details.",
+    "noAccount": "{name} has not added an account yet. Ask them for it.",
     "step2": "Then tap here.",
     "confirm": "I sent {amount}",
     "moreOptions": "Change the amount or date, or add a note or proof",
@@ -1164,6 +1169,38 @@
     "done": "Asked {name} to confirm.",
     "remind": "Remind",
     "remindText": "{name}, please send {amount} for \"{group}\". Then tap Send money → I sent it in the app.",
-    "remindCopied": "Reminder copied. Paste it in your group chat."
+    "remindCopied": "Reminder copied. Paste it in your group chat.",
+    "accountOf": "{name}'s account"
+  },
+  "PaymentAccount": {
+    "title": "Where to pay me",
+    "description": "Enter it once: in every group you are in, people sending you money can copy it from the send sheet.",
+    "bank": "Bank",
+    "bankPlaceholder": "e.g. Chase",
+    "number": "Account number",
+    "holder": "Account holder (optional)",
+    "payLink": "Payment link (optional)",
+    "payLinkHint": "Your own payment link from a payment app. Only https addresses.",
+    "privacy": "Only members of your groups see it. Only you can enter or change it; lists hide part of the number.",
+    "save": "Save",
+    "saved": "Saved.",
+    "remove": "Remove account",
+    "holderLine": "Holder {name}",
+    "show": "Show full number",
+    "copy": "Copy",
+    "copied": "Copied",
+    "openLink": "Open payment link",
+    "errors": {
+      "INVALID_ACCOUNT_NUMBER": "Use only digits and dashes.",
+      "INVALID_PAY_LINK": "The link must start with https://.",
+      "BANK_AND_NUMBER_TOGETHER": "Enter both the bank and the number.",
+      "error": "Could not save. Please try again."
+    },
+    "copyFailed": "Could not copy. Press and hold the number to copy it."
+  },
+  "FundAccount": {
+    "title": "Fund account",
+    "description": "Members can copy it on the fund page before tapping \"I paid\". Only the group owner can change it.",
+    "logged": "Every change is shown in the activity log with who made it."
   }
 }

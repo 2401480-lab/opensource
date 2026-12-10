@@ -38,6 +38,10 @@ model Group {
   fundStartMonth     String?
   // Money already in the account before the fund was tracked here.
   fundOpeningBalance Int                @default(0)
+  // Where members send the fee (회비 계좌). Set by the group owner only.
+  fundBankName       String?
+  fundAccountNumber  String?
+  fundAccountHolder  String?
   fundMemberAmounts  FundMemberAmount[]
   fundRestMonths     FundRestMonth[]
   fundPayments       FundPayment[]
@@ -244,25 +248,41 @@ enum ActivityType {
   REJECT_SETTLEMENT
   CANCEL_SETTLEMENT
   CHANGE_ROLE
+  UPDATE_FUND_ACCOUNT
 }
 
 // ── Authentication (tables used by better-auth, see src/lib/auth.ts) ──
 
 model User {
-  id            String             @id
-  name          String
-  email         String             @unique
-  emailVerified Boolean            @default(false)
-  image         String?
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
-  sessions      Session[]
-  accounts      Account[]
-  participants  Participant[]
-  invites       GroupInvite[]
-  emailInvites  GroupEmailInvite[]
+  id             String             @id
+  name           String
+  email          String             @unique
+  emailVerified  Boolean            @default(false)
+  image          String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  sessions       Session[]
+  accounts       Account[]
+  participants   Participant[]
+  invites        GroupInvite[]
+  emailInvites   GroupEmailInvite[]
+  paymentAccount PaymentAccount?
 
   @@map("user")
+}
+
+// Where a member wants to be paid back. Entered only by the account owner,
+// shown only to members of groups they are in. Kept out of the auth user
+// table so it never travels with the session.
+model PaymentAccount {
+  userId        String   @id
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bankName      String?
+  accountNumber String?
+  accountHolder String?
+  // An https payment link of the member's own (e.g. a Kakao Pay link).
+  payLink       String?
+  updatedAt     DateTime @updatedAt
 }
 
 model Session {

@@ -115,6 +115,8 @@ function useSummary(activity: Activity, participantName?: string) {
         )}
       </>
     )
+  } else if (activity.activityType == ActivityType.UPDATE_FUND_ACCOUNT) {
+    return <>{tr('fundAccountUpdated')}</>
   } else if (activity.activityType == ActivityType.REQUEST_SETTLEMENT) {
     return <>{tr('settlementRequested')}</>
   } else if (activity.activityType == ActivityType.CONFIRM_SETTLEMENT) {
