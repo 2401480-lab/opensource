@@ -50,7 +50,13 @@ test('explains per person which expenses make up the amounts', async ({
     money(18),
   )
   await expect(bob.getByTestId('my-balance-person-amount')).toHaveText(money(0))
-  await expect(bob).toContainText('Included in another transfer')
+  // Why, without opening anything.
+  await expect(bob.getByTestId('my-balance-person-reason')).toHaveText(
+    `Included in another transfer · ${money(22)} from the expenses · ${money(22)} paid by Carol instead`,
+  )
+  await expect(carol.getByTestId('my-balance-person-reason')).toHaveText(
+    `${money(40)} from the expenses · ${money(22)} paid to Bob directly`,
+  )
 
   // Bob's row opens the calculation: 32 − 10 = 22, handed over to Carol.
   await bob.locator('summary').click()
@@ -84,7 +90,7 @@ test('explains per person which expenses make up the amounts', async ({
   const formula = page.getByTestId('my-balance-formula')
   await expect(formula).toContainText(money(90))
   await expect(formula).toContainText(money(72))
-  await expect(formula).toContainText(`To receive${money(18)}`)
+  await expect(formula).toContainText(`Left to receive${money(18)}`)
 
   await carol.locator('summary').click()
   await expect(carol.getByTestId('my-balance-item')).toHaveCount(2)

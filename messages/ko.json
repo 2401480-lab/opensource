@@ -939,10 +939,10 @@
     "description": "누구와 얼마를 주고받으면 정산이 끝나는지 보여요. 이름을 누르면 어떤 지출 때문인지 볼 수 있어요.",
     "someone": "누군가",
     "me": "나",
-    "paid": "내가 결제한 돈",
-    "share": "내 부담 합계",
-    "sent": "내가 보낸 송금",
-    "received": "내가 받은 송금",
+    "paid": "내가 낸 돈",
+    "share": "내 몫",
+    "sent": "이미 보낸 돈",
+    "received": "이미 받은 돈",
     "netReceive": "받을 돈",
     "netSend": "보낼 돈",
     "transfer": "송금",
@@ -982,7 +982,7 @@
         "to": "{from}님이 대신 줘요"
       },
       "receive-receive": {
-        "from": "{to}님이 대신 줘요",
+        "from": "{to}님이 {from}님 몫을 대신 줘요",
         "to": "{from}님 몫을 대신 줘요"
       },
       "send-send": {
@@ -997,7 +997,6 @@
     "finalSend": "실제로 보낼 돈",
     "finalReceive": "실제로 받을 돈",
     "finalNone": "실제로 주고받을 돈 없음",
-    "myTotal": "내 전체 합계 계산 보기",
     "whyToggle": "왜 지출로 계산한 금액과 다른가요?",
     "step1": "지출대로 계산하면 이렇게 주고받아요",
     "step2": "송금 횟수를 줄이려고 이렇게 합쳐요",
@@ -1015,7 +1014,39 @@
     "fairNote": "주고받는 사람만 바뀌고, 아무도 더 내거나 덜 받지 않아요.",
     "groupTransfers": "그룹 전체 송금",
     "groupTransfersCount": "{count}건",
-    "groupTransfersNote": "나와 관련된 송금이 먼저, 진하게 보여요."
+    "groupTransfersNote": "나와 관련된 송금이 먼저, 진하게 보여요.",
+    "howTotal": "{amount}은 이렇게 나왔어요",
+    "fromExpensesReceive": "지출로 따지면 받을 돈",
+    "fromExpensesSend": "지출로 따지면 보낼 돈",
+    "leftToReceive": "앞으로 받을 돈",
+    "leftToSend": "앞으로 보낼 돈",
+    "remaining": "남음",
+    "alreadyReceived": "{amount} 받음",
+    "alreadySent": "{amount} 보냄",
+    "basis": "지출 기준 {amount}",
+    "oneLine": {
+      "receive-send": {
+        "from": "{amount}은 {to}님에게 바로 줘요",
+        "to": "{amount}은 {from}님이 대신 줘요"
+      },
+      "receive-receive": {
+        "from": "{amount}은 {to}님이 대신 줘요",
+        "to": "{from}님 몫 {amount} 포함"
+      },
+      "send-send": {
+        "from": "{to}님 몫 {amount} 포함",
+        "to": "{amount}은 {from}님에게 대신 보내요"
+      },
+      "send-receive": {
+        "from": "{to}님에게서 받아 전할 {amount} 포함",
+        "to": "{from}님에게 전할 {amount} 포함"
+      }
+    },
+    "records": "주고받은 송금 기록",
+    "statusPending": "확인 대기",
+    "statusRecorded": "직접 기록",
+    "statusConfirmedByMe": "내가 받은 걸 확인함",
+    "statusConfirmedByThem": "{name}님이 받은 걸 확인함"
   },
   "Fund": {
     "title": "회비",

@@ -948,10 +948,10 @@
     "description": "Who you exchange money with to settle up. Tap a name to see which expenses it comes from.",
     "someone": "Someone",
     "me": "me",
-    "paid": "Paid by me first",
-    "share": "My share of expenses",
-    "sent": "Transfers I sent",
-    "received": "Transfers I received",
+    "paid": "You paid",
+    "share": "Your share",
+    "sent": "Already sent",
+    "received": "Already received",
     "netReceive": "To receive",
     "netSend": "To send",
     "transfer": "Transfer",
@@ -991,7 +991,7 @@
         "to": "paid by {from} instead"
       },
       "receive-receive": {
-        "from": "paid by {to} instead",
+        "from": "{to} pays {from}'s part instead",
         "to": "{from}'s part, paid instead"
       },
       "send-send": {
@@ -1006,7 +1006,6 @@
     "finalSend": "Actually to send",
     "finalReceive": "Actually to receive",
     "finalNone": "Nothing to exchange",
-    "myTotal": "See how your total adds up",
     "whyToggle": "Why is this different from the expenses?",
     "step1": "From the expenses, this is who pays whom",
     "step2": "To need fewer transfers, they are combined like this",
@@ -1024,7 +1023,39 @@
     "fairNote": "Only who pays whom changes; nobody pays more or gets less.",
     "groupTransfers": "All transfers in the group",
     "groupTransfersCount": "{count}",
-    "groupTransfersNote": "Transfers involving you come first, in bold."
+    "groupTransfersNote": "Transfers involving you come first, in bold.",
+    "howTotal": "How {amount} adds up",
+    "fromExpensesReceive": "To receive from the expenses",
+    "fromExpensesSend": "To send from the expenses",
+    "leftToReceive": "Left to receive",
+    "leftToSend": "Left to send",
+    "remaining": "left",
+    "alreadyReceived": "{amount} received",
+    "alreadySent": "{amount} sent",
+    "basis": "{amount} from the expenses",
+    "oneLine": {
+      "receive-send": {
+        "from": "{amount} paid to {to} directly",
+        "to": "{amount} paid by {from} instead"
+      },
+      "receive-receive": {
+        "from": "{amount} paid by {to} instead",
+        "to": "includes {from}'s {amount}"
+      },
+      "send-send": {
+        "from": "includes {to}'s {amount}",
+        "to": "{amount} sent to {from} instead"
+      },
+      "send-receive": {
+        "from": "includes {amount} passed on from {to}",
+        "to": "includes {amount} to pass on to {from}"
+      }
+    },
+    "records": "Transfer history",
+    "statusPending": "Waiting for confirmation",
+    "statusRecorded": "Recorded directly",
+    "statusConfirmedByMe": "You confirmed receiving it",
+    "statusConfirmedByThem": "{name} confirmed receiving it"
   },
   "Fund": {
     "title": "Fund",

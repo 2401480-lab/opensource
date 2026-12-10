@@ -18,6 +18,7 @@ import {
   ChevronRight,
   CircleHelp,
   Equal,
+  History,
   Repeat,
   Users,
 } from 'lucide-react'
@@ -48,6 +49,7 @@ type Flow = {
 export function MyBalance() {
   const t = useTranslations('MyBalance')
   const locale = useLocale()
+  const day = useDay()
   const { groupId, group } = useCurrentGroup()
   const { data } = trpc.groups.balances.mine.useQuery({ groupId })
   const { data: settlementsData } = trpc.groups.settlements.list.useQuery({
@@ -85,18 +87,25 @@ export function MyBalance() {
   const people = new Map(ledger.people.map((p) => [p.participantId, p]))
   const ids = [...new Set([...people.keys(), ...after.keys()])]
   const rows = ids
-    .map((id) => ({
-      id,
-      person: people.get(id),
-      before: people.get(id)?.net ?? 0,
-      after: after.get(id) ?? 0,
-    }))
+    .map((id) => {
+      const person = people.get(id)
+      const before = person?.net ?? 0
+      const rowAfter = after.get(id) ?? 0
+      const direction: Direction = (rowAfter || before) < 0 ? 'send' : 'receive'
+      // Confirmed transfers already exchanged with them, in the row's
+      // direction: what they sent me on a "receive" row, what I sent them on
+      // a "send" row.
+      const already = (person?.transfers ?? [])
+        .filter((item) =>
+          direction === 'send' ? item.paidById === me : item.paidById === id,
+        )
+        .reduce((sum, item) => sum + Math.abs(item.effect), 0)
+      return { id, person, before, after: rowAfter, direction, already }
+    })
     .filter((r) => r.before !== 0 || r.after !== 0)
-    // What to send first, then what to receive, then the people whose amount
-    // went to someone else; largest first.
     .sort(
       (a, b) =>
-        rank(a.after) - rank(b.after) ||
+        rank(a) - rank(b) ||
         Math.abs(b.after) - Math.abs(a.after) ||
         Math.abs(b.before) - Math.abs(a.before),
     )
@@ -105,6 +114,53 @@ export function MyBalance() {
   )
   const totalToSend = toSend.reduce((sum, r) => sum + r.amount, 0)
   const totalToReceive = toReceive.reduce((sum, r) => sum + r.amount, 0)
+
+  // Every transfer between the member and someone else: requests (waiting or
+  // confirmed) and transfers recorded before requests existed.
+  const records: TransferRecord[] = [
+    ...settlementsData.settlements
+      .filter(
+        (s) =>
+          (s.status === 'PENDING' || s.status === 'CONFIRMED') &&
+          (s.fromParticipantId === me || s.toParticipantId === me),
+      )
+      .map((s) => ({
+        key: s.id,
+        from: s.fromParticipantId,
+        to: s.toParticipantId,
+        amount: s.amount,
+        date: s.paidAt,
+        status:
+          s.status === 'PENDING'
+            ? ('pending' as const)
+            : ('confirmed' as const),
+        href: `/groups/${groupId}/settlements/${s.id}`,
+      })),
+    ...settlementsData.legacyTransfers
+      .filter(
+        (e) =>
+          e.paidById === me || e.paidFor.some((p) => p.participantId === me),
+      )
+      .map((e) => ({
+        key: e.id,
+        from: e.paidById,
+        to: e.paidById === me ? (e.paidFor[0]?.participantId ?? '') : me,
+        amount: e.amount,
+        date: e.expenseDate,
+        status: 'recorded' as const,
+        href: `/groups/${groupId}/expenses/${e.id}/edit`,
+      })),
+  ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+  // Confirmed transfers, as counted in the balance, for the total's breakdown.
+  const exchanged = ledger.people.flatMap((p) =>
+    p.transfers.map((item) => ({
+      key: item.expenseId,
+      from: item.paidById,
+      to: item.paidById === me ? p.participantId : me,
+      amount: Math.abs(item.effect),
+      date: item.date,
+    })),
+  )
 
   return (
     <>
@@ -142,7 +198,7 @@ export function MyBalance() {
                 )}
               </div>
             </div>
-            <p className="text-xs text-muted-foreground mt-0.5 mb-2">
+            <p className="text-xs text-muted-foreground mt-0.5">
               {totalToSend === 0 && totalToReceive === 0
                 ? t('todoNone')
                 : totalToSend === 0
@@ -151,35 +207,43 @@ export function MyBalance() {
                     ? t('todoSend')
                     : t('todoBoth')}
             </p>
-            <ul className="flex flex-col divide-y border-y">
-              {rows.map((row) => {
-                const direction: Direction =
-                  (row.after || row.before) < 0 ? 'send' : 'receive'
-                return (
-                  <PersonRow
-                    key={row.id}
-                    id={row.id}
-                    person={row.person}
-                    before={row.before}
-                    after={row.after}
-                    direction={direction}
-                    shifts={simplification?.shifts ?? []}
-                    me={me}
-                    groupId={groupId}
-                    nameOf={nameOf}
-                    money={money}
-                    pendingId={
-                      pending.find((s) =>
-                        direction === 'send'
-                          ? s.fromParticipantId === me &&
-                            s.toParticipantId === row.id
-                          : s.toParticipantId === me &&
-                            s.fromParticipantId === row.id,
-                      )?.id
-                    }
-                  />
-                )
-              })}
+
+            <TotalBreakdown
+              paid={ledger.paid}
+              share={ledger.share}
+              net={ledger.net}
+              exchanged={exchanged}
+              me={me}
+              nameOf={nameOf}
+              money={money}
+            />
+
+            <ul className="mt-2 flex flex-col divide-y border-y">
+              {rows.map((row) => (
+                <PersonRow
+                  key={row.id}
+                  id={row.id}
+                  person={row.person}
+                  before={row.before}
+                  after={row.after}
+                  direction={row.direction}
+                  already={row.already}
+                  shifts={simplification?.shifts ?? []}
+                  me={me}
+                  groupId={groupId}
+                  nameOf={nameOf}
+                  money={money}
+                  pendingId={
+                    pending.find((s) =>
+                      row.direction === 'send'
+                        ? s.fromParticipantId === me &&
+                          s.toParticipantId === row.id
+                        : s.toParticipantId === me &&
+                          s.fromParticipantId === row.id,
+                    )?.id
+                  }
+                />
+              ))}
             </ul>
           </section>
 
@@ -192,48 +256,61 @@ export function MyBalance() {
               money={money}
             />
           )}
-
-          <details className="group text-sm">
-            <summary className="flex cursor-pointer list-none items-center gap-2 text-muted-foreground [&::-webkit-details-marker]:hidden">
-              <ChevronRight className="w-4 h-4 transition-transform group-open:rotate-90" />
-              {t('myTotal')}
-            </summary>
-            <dl
-              className="mt-2 rounded-lg bg-muted/50 p-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1"
-              data-testid="my-balance-formula"
-            >
-              <dt>{t('paid')}</dt>
-              <dd className="text-right tabular-nums">{money(ledger.paid)}</dd>
-              <dt>{t('share')}</dt>
-              <dd className="text-right tabular-nums">
-                −{money(ledger.share)}
-              </dd>
-              {ledger.sent !== 0 && (
-                <>
-                  <dt>{t('sent')}</dt>
-                  <dd className="text-right tabular-nums">
-                    +{money(ledger.sent)}
-                  </dd>
-                </>
-              )}
-              {ledger.received !== 0 && (
-                <>
-                  <dt>{t('received')}</dt>
-                  <dd className="text-right tabular-nums">
-                    −{money(ledger.received)}
-                  </dd>
-                </>
-              )}
-              <dt className="font-semibold border-t pt-1">
-                {ledger.net >= 0 ? t('netReceive') : t('netSend')}
-              </dt>
-              <dd className="text-right font-semibold tabular-nums border-t pt-1">
-                {money(Math.abs(ledger.net))}
-              </dd>
-            </dl>
-          </details>
         </CardContent>
       </Card>
+
+      {records.length > 0 && (
+        <details
+          className="group rounded-lg border bg-card p-4 text-sm"
+          data-testid="my-balance-records"
+        >
+          <summary className="flex cursor-pointer list-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="w-4 h-4 transition-transform group-open:rotate-90" />
+            <History className="w-4 h-4" />
+            {t('records')}
+            <span className="text-muted-foreground font-normal">
+              {t('groupTransfersCount', { count: records.length })}
+            </span>
+          </summary>
+          <ul className="mt-3 flex flex-col divide-y">
+            {records.map((r) => (
+              <li key={r.key}>
+                <Link
+                  href={r.href}
+                  className="flex items-center gap-2 py-2 -mx-1 px-1 rounded hover:bg-accent"
+                >
+                  <span className="flex min-w-0 flex-col">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate">{nameOf(r.from)}</span>
+                      <ArrowRight
+                        className="w-3.5 h-3.5 flex-shrink-0"
+                        aria-label="→"
+                      />
+                      <span className="truncate">{nameOf(r.to)}</span>
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {day(r.date)} ·{' '}
+                      {r.status === 'pending'
+                        ? t('statusPending')
+                        : r.status === 'recorded'
+                          ? t('statusRecorded')
+                          : r.to === me
+                            ? t('statusConfirmedByMe')
+                            : t('statusConfirmedByThem', {
+                                name: nameOf(r.to),
+                              })}
+                    </span>
+                  </span>
+                  <span className="ml-auto flex items-center gap-1 tabular-nums whitespace-nowrap">
+                    {money(r.amount)}
+                    <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {reimbursements.length > 0 && (
         <details
@@ -297,15 +374,175 @@ export function MyBalance() {
   )
 }
 
-/** Sending first, then receiving, then nothing left to exchange. */
-function rank(after: number) {
-  return after < 0 ? 0 : after > 0 ? 1 : 2
+type TransferRecord = {
+  key: string
+  from: string
+  to: string
+  amount: number
+  date: Date
+  /** pending: waiting for the recipient; recorded: before requests existed. */
+  status: 'pending' | 'confirmed' | 'recorded'
+  href: string
 }
 
 /**
- * One person in "what to do": who sends whom how much. Opens the
- * calculation: the amount from the expenses, what was handed over to someone
- * else, and the amount actually sent.
+ * Sending first; then people who have not sent anything yet (to remind
+ * them), then the others; then people with nothing left to exchange.
+ */
+function rank(row: { after: number; direction: Direction; already: number }) {
+  if (row.after === 0) return 3
+  if (row.direction === 'send') return 0
+  return row.already === 0 ? 1 : 2
+}
+
+function useDay() {
+  const locale = useLocale()
+  return (date: Date) =>
+    new Date(date).toLocaleDateString(locale, {
+      month: 'numeric',
+      day: 'numeric',
+      timeZone: 'UTC',
+    })
+}
+
+/**
+ * How the member's total comes out, in words: what they paid, minus their
+ * own share, minus what they already got back (plus what they already sent),
+ * with who sent each transfer.
+ */
+function TotalBreakdown({
+  paid,
+  share,
+  net,
+  exchanged,
+  me,
+  nameOf,
+  money,
+}: {
+  paid: number
+  share: number
+  net: number
+  exchanged: {
+    key: string
+    from: string
+    to: string
+    amount: number
+    date: Date
+  }[]
+  me: string
+  nameOf: NameOf
+  money: Money
+}) {
+  const t = useTranslations('MyBalance')
+  const day = useDay()
+  const received = exchanged.filter((x) => x.to === me)
+  const sent = exchanged.filter((x) => x.from === me)
+  const sum = (list: { amount: number }[]) =>
+    list.reduce((total, x) => total + x.amount, 0)
+  const fromExpenses = paid - share
+
+  const transferList = (list: typeof exchanged) => (
+    <ul className="ml-5 mb-1 rounded-md bg-background/70 px-2 text-xs text-muted-foreground divide-y">
+      {list.map((x) => (
+        <li key={x.key} className="flex justify-between gap-3 py-1">
+          <span>
+            {nameOf(x.from)} → {nameOf(x.to)} · {day(x.date)}
+          </span>
+          <span className="tabular-nums">{money(x.amount)}</span>
+        </li>
+      ))}
+    </ul>
+  )
+
+  return (
+    <details className="group mt-1 text-sm">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-muted-foreground [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="w-4 h-4 transition-transform group-open:rotate-90" />
+        {t('howTotal', { amount: money(Math.abs(net)) })}
+      </summary>
+      <div
+        className="mt-2 rounded-lg bg-muted/50 p-3 flex flex-col gap-1"
+        data-testid="my-balance-formula"
+      >
+        <Line op="" label={t('paid')} amount={money(paid)} />
+        <Line op="−" label={t('share')} amount={money(share)} />
+        {(received.length > 0 || sent.length > 0) && (
+          <Line
+            op="="
+            label={
+              fromExpenses >= 0
+                ? t('fromExpensesReceive')
+                : t('fromExpensesSend')
+            }
+            amount={money(Math.abs(fromExpenses))}
+            rule
+          />
+        )}
+        {received.length > 0 && (
+          <>
+            <Line
+              op={fromExpenses >= 0 ? '−' : '+'}
+              label={t('received')}
+              amount={money(sum(received))}
+            />
+            {transferList(received)}
+          </>
+        )}
+        {sent.length > 0 && (
+          <>
+            <Line
+              op={fromExpenses >= 0 ? '+' : '−'}
+              label={t('sent')}
+              amount={money(sum(sent))}
+            />
+            {transferList(sent)}
+          </>
+        )}
+        <Line
+          op="="
+          label={net >= 0 ? t('leftToReceive') : t('leftToSend')}
+          amount={money(Math.abs(net))}
+          rule
+          strong
+        />
+      </div>
+    </details>
+  )
+}
+
+function Line({
+  op,
+  label,
+  amount,
+  rule,
+  strong,
+}: {
+  op: string
+  label: string
+  amount: string
+  rule?: boolean
+  strong?: boolean
+}) {
+  return (
+    <p
+      className={cn(
+        'flex items-baseline gap-1',
+        rule && 'border-t pt-1',
+        strong && 'font-semibold',
+      )}
+    >
+      <span className="w-4 flex-shrink-0 text-muted-foreground">{op}</span>
+      <span>{label}</span>
+      <span className="ml-auto tabular-nums">{amount}</span>
+    </p>
+  )
+}
+
+/**
+ * One person in "what to do": who sends whom how much, with one line on why
+ * when it differs from the expenses. Opens the calculation: the expenses,
+ * what was handed over to someone else, and the amount actually sent. The
+ * button to record a transfer stays visible.
  */
 function PersonRow({
   id,
@@ -313,6 +550,7 @@ function PersonRow({
   before,
   after,
   direction,
+  already,
   shifts,
   me,
   groupId,
@@ -327,6 +565,8 @@ function PersonRow({
   /** The same, in the suggested transfers. */
   after: number
   direction: Direction
+  /** Already exchanged with them in the row's direction (confirmed). */
+  already: number
   shifts: SimplificationShift[]
   me: string
   groupId: string
@@ -342,21 +582,38 @@ function PersonRow({
   const sign = direction === 'send' ? -1 : 1
   const adjustments = shifts
     .filter((s) => s.from === id || s.to === id)
-    .map((s) => ({
-      key: `${s.from}-${s.to}-${s.edge !== null}`,
-      label: t(`adjust.${s.kind}.${s.from === id ? 'from' : 'to'}`, {
+    .map((s) => {
+      const role = s.from === id ? 'from' : 'to'
+      const values = {
         from: nameOf(s.from),
         to: nameOf(s.to),
-      }),
-      amount: sign * (s.from === id ? -s.amount : s.amount),
-    }))
+        amount: money(s.amount),
+      }
+      return {
+        key: `${s.from}-${s.to}-${s.edge !== null}`,
+        label: t(`adjust.${s.kind}.${role}`, values),
+        short: t(`oneLine.${s.kind}.${role}`, values),
+        amount: sign * (s.from === id ? -s.amount : s.amount),
+      }
+    })
   const signed = (amount: number) =>
     `${amount < 0 ? '−' : '+'}${money(Math.abs(amount))}`
+  // Read left to right as a subtraction: the amount from the expenses, what
+  // was already exchanged, then what was handed over to someone else.
+  const reasons = [
+    (already > 0 || adjustments.length > 0) &&
+      t('basis', { amount: money(Math.abs(before) + already) }),
+    already > 0 &&
+      t(direction === 'send' ? 'alreadySent' : 'alreadyReceived', {
+        amount: money(already),
+      }),
+    ...adjustments.map((a) => a.short),
+  ].filter(Boolean)
 
   return (
     <li data-testid="my-balance-person">
       <details className="group">
-        <summary className="flex cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-start gap-3 py-3 [&::-webkit-details-marker]:hidden">
           <span
             className={cn(
               'flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-xs font-medium',
@@ -368,36 +625,53 @@ function PersonRow({
           >
             {name.slice(0, 1)}
           </span>
-          <span className="flex min-w-0 items-center gap-1.5 text-sm">
-            <span className="truncate">
-              {direction === 'send' ? t('me') : name}
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex items-center gap-2">
+              <span className="flex min-w-0 items-center gap-1.5 text-sm">
+                <span className="truncate">
+                  {direction === 'send' ? t('me') : name}
+                </span>
+                <ArrowRight
+                  className="w-3.5 h-3.5 flex-shrink-0"
+                  aria-label="→"
+                />
+                <span className="truncate">
+                  {direction === 'send' ? name : t('me')}
+                </span>
+              </span>
+              <span className="ml-auto flex items-baseline gap-1 whitespace-nowrap">
+                <span
+                  className={cn(
+                    'font-bold tabular-nums',
+                    after === 0
+                      ? 'text-muted-foreground'
+                      : direction === 'send'
+                        ? 'text-destructive'
+                        : 'text-primary',
+                  )}
+                  data-testid="my-balance-person-amount"
+                >
+                  {money(Math.abs(after))}
+                </span>
+                {after !== 0 && already > 0 && (
+                  <span className="text-xs text-muted-foreground">
+                    {t('remaining')}
+                  </span>
+                )}
+              </span>
             </span>
-            <ArrowRight className="w-3.5 h-3.5 flex-shrink-0" aria-label="→" />
-            <span className="truncate">
-              {direction === 'send' ? name : t('me')}
-            </span>
-          </span>
-          <span className="ml-auto flex flex-col items-end">
-            <span
-              className={cn(
-                'font-bold tabular-nums',
-                after === 0
-                  ? 'text-muted-foreground'
-                  : direction === 'send'
-                    ? 'text-destructive'
-                    : 'text-primary',
-              )}
-              data-testid="my-balance-person-amount"
-            >
-              {money(Math.abs(after))}
-            </span>
-            {after === 0 && (
-              <span className="text-xs text-muted-foreground">
-                {t('includedElsewhere')}
+            {(after === 0 || reasons.length > 0) && (
+              <span
+                className="text-xs text-muted-foreground"
+                data-testid="my-balance-person-reason"
+              >
+                {[after === 0 && t('includedElsewhere'), ...reasons]
+                  .filter(Boolean)
+                  .join(' · ')}
               </span>
             )}
           </span>
-          <ChevronRight className="w-4 h-4 flex-shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
+          <ChevronRight className="mt-1.5 w-4 h-4 flex-shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
         </summary>
 
         <div className="mb-3 flex flex-col gap-3 rounded-lg bg-muted/50 p-3">
@@ -444,27 +718,29 @@ function PersonRow({
             </dl>
           )}
 
-          {pendingId ? (
-            <Button asChild size="sm" className="self-start">
-              <Link href={`/groups/${groupId}/settlements/${pendingId}`}>
-                {direction === 'send' ? t('viewRequest') : t('confirmReceipt')}
-              </Link>
-            </Button>
-          ) : direction === 'send' && after < 0 ? (
-            <Button asChild size="sm" className="self-start">
-              <Link
-                href={`/groups/${groupId}/settlements/new?to=${id}&amount=${-after}`}
-              >
-                {t('recordTransfer', { name, amount: money(-after) })}
-              </Link>
-            </Button>
-          ) : direction === 'receive' && after > 0 ? (
+          {!pendingId && direction === 'receive' && after > 0 && (
             <p className="text-xs text-muted-foreground">
               {t('waitingForSender', { name })}
             </p>
-          ) : null}
+          )}
         </div>
       </details>
+
+      {pendingId ? (
+        <Button asChild size="sm" variant="outline" className="mb-3 ml-11">
+          <Link href={`/groups/${groupId}/settlements/${pendingId}`}>
+            {direction === 'send' ? t('viewRequest') : t('confirmReceipt')}
+          </Link>
+        </Button>
+      ) : direction === 'send' && after < 0 ? (
+        <Button asChild size="sm" className="mb-3 ml-11">
+          <Link
+            href={`/groups/${groupId}/settlements/new?to=${id}&amount=${-after}`}
+          >
+            {t('recordTransfer', { name, amount: money(-after) })}
+          </Link>
+        </Button>
+      ) : null}
     </li>
   )
 }
