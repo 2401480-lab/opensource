@@ -822,7 +822,6 @@
       "description": "The fewest transfers that settle everyone. The person on the left sends the money.",
       "none": "Nobody owes anything in this group.",
       "to": "sends to",
-      "recordTransfer": "I sent it",
       "waitingForSender": "{name} will ask you to confirm once sent",
       "viewRequest": "See my request",
       "confirmReceipt": "Confirm receipt"
@@ -957,7 +956,6 @@
     "transfer": "Transfer",
     "transferMeta": "{date} · {payer} sent {amount}",
     "alreadyExchanged": "Already exchanged",
-    "recordTransfer": "I sent it ({amount} to {name} · ask to confirm)",
     "viewRequest": "View my transfer request",
     "confirmReceipt": "Check if you received it",
     "waitingForSender": "You will get a request to confirm once {name} sends it.",
@@ -1151,5 +1149,21 @@
     "saveError": "Could not save. Check the values.",
     "cancel": "Cancel",
     "save": "Save settings"
+  },
+  "SendMoney": {
+    "button": "Send money",
+    "title": "Send to {name}",
+    "description": "Send it from your own bank or payment app. Then record it here and the recipient confirms.",
+    "amountLabel": "To send",
+    "step1": "Send it to {name} from your bank or payment app.",
+    "noAccount": "Ask them for their account details.",
+    "step2": "Then tap here.",
+    "confirm": "I sent {amount}",
+    "moreOptions": "Change the amount or date, or add a note or proof",
+    "disclaimer": "Spliit does not check bank transfers. This is a record you and {name} confirm.",
+    "done": "Asked {name} to confirm.",
+    "remind": "Remind",
+    "remindText": "{name}, please send {amount} for \"{group}\". Then tap Send money → I sent it in the app.",
+    "remindCopied": "Reminder copied. Paste it in your group chat."
   }
 }

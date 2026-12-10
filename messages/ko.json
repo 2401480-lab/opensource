@@ -813,7 +813,6 @@
       "description": "가장 적은 횟수로 모두의 정산을 끝내는 방법이에요. 왼쪽 사람이 오른쪽 사람에게 보내요.",
       "none": "이 그룹에는 정산할 금액이 없어요.",
       "to": "에게 보내기",
-      "recordTransfer": "송금 완료 요청",
       "waitingForSender": "{name}님이 송금하면 확인 요청이 와요",
       "viewRequest": "내 요청 보기",
       "confirmReceipt": "받았는지 확인하기"
@@ -948,7 +947,6 @@
     "transfer": "송금",
     "transferMeta": "{date} · {payer} {amount} 보냄",
     "alreadyExchanged": "이미 주고받은 돈",
-    "recordTransfer": "보냈어요 ({name}님에게 {amount} · 확인 요청)",
     "viewRequest": "내 송금 요청 보기",
     "confirmReceipt": "받았는지 확인하기",
     "waitingForSender": "{name}님이 보내면 확인 요청이 와요.",
@@ -1168,5 +1166,21 @@
       "title": "그룹을 되살리지 못했어요",
       "description": "이미 되살렸거나 삭제 날짜가 지났을 수 있어요. 페이지를 새로고침해서 지금 상태를 확인해 주세요."
     }
+  },
+  "SendMoney": {
+    "button": "송금하기",
+    "title": "{name}님에게 보내기",
+    "description": "송금은 쓰시는 은행이나 송금 앱에서 해 주세요. 보낸 다음 여기서 기록하면 받는 사람이 확인해요.",
+    "amountLabel": "보낼 돈",
+    "step1": "은행·토스·카카오페이 등에서 {name}님에게 보내 주세요.",
+    "noAccount": "계좌는 단톡방 등에서 확인해 주세요.",
+    "step2": "보낸 다음 눌러 주세요.",
+    "confirm": "{amount} 보냈어요",
+    "moreOptions": "금액·날짜를 바꾸거나 메모·증빙을 남기려면",
+    "disclaimer": "Spliit은 실제 은행 송금을 확인하지 않아요. 나와 {name}님이 서로 확인하는 기록이에요.",
+    "done": "{name}님에게 확인 요청을 보냈어요.",
+    "remind": "보내 달라고 알리기",
+    "remindText": "{name}님, \"{group}\" 정산으로 {amount} 보내 주세요. 보낸 다음 앱에서 [송금하기] → [보냈어요]를 눌러 주세요.",
+    "remindCopied": "알림 문구를 복사했어요. 단톡방에 붙여 넣어 주세요."
   }
 }

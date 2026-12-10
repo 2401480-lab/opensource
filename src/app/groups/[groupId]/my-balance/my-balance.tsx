@@ -26,6 +26,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { useCurrentGroup } from '../current-group-context'
+import { RemindButton, SendMoneyButton } from '../send-money'
 
 type Direction = 'send' | 'receive'
 type Money = (amount: number) => string
@@ -733,13 +734,11 @@ function PersonRow({
           </Link>
         </Button>
       ) : direction === 'send' && after < 0 ? (
-        <Button asChild size="sm" className="mb-3 ml-11">
-          <Link
-            href={`/groups/${groupId}/settlements/new?to=${id}&amount=${-after}`}
-          >
-            {t('recordTransfer', { name, amount: money(-after) })}
-          </Link>
-        </Button>
+        <SendMoneyButton to={id} amount={-after} className="mb-3 ml-11" />
+      ) : direction === 'receive' && after > 0 ? (
+        <div className="mb-3 ml-11">
+          <RemindButton from={id} amount={after} />
+        </div>
       ) : null}
     </li>
   )

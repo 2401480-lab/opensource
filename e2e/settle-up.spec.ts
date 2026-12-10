@@ -44,19 +44,22 @@ test('the sender asks, the recipient confirms, the debt is settled', async ({
 }) => {
   const { groupId, bob } = await setUp(page, browser, baseURL, 'E2E Settle')
 
-  // Only the person who owes the money is offered to record the transfer.
+  // Only the person who owes the money is offered to send it.
   await openTab(page, 'Balances')
   await expectBalance(page, 'Alice', 50)
   await expectBalance(page, 'Bob', -50)
   const aliceRow = reimbursementRow(page, 'Bob', 'Alice')
   await expect(aliceRow).toContainText(money(50))
   await expect(aliceRow).toContainText('Not settled')
-  await expect(aliceRow.getByRole('link', { name: 'I sent it' })).toHaveCount(0)
+  await expect(aliceRow.getByTestId('send-money')).toHaveCount(0)
+  await expect(aliceRow.getByTestId('remind')).toBeVisible()
 
   await bob.goto(`/groups/${groupId}/settlements`)
-  await reimbursementRow(bob, 'Bob', 'Alice')
-    .getByRole('link', { name: 'I sent it' })
-    .click()
+  // The send sheet records the transfer in one tap; the full form (for a note
+  // or proof) is one link away.
+  await reimbursementRow(bob, 'Bob', 'Alice').getByTestId('send-money').click()
+  await expect(bob.getByTestId('send-money-amount')).toHaveText(money(50))
+  await bob.getByRole('link', { name: /Change the amount or date/ }).click()
   await bob.waitForURL(/\/settlements\/new/)
   // A dedicated form: no "paid for" or split options, the sender is fixed.
   await expect(bob.getByText('From: Bob (me)')).toBeVisible()

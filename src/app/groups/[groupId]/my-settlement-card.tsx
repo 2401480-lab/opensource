@@ -14,6 +14,7 @@ import { trpc } from '@/trpc/client'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useCurrentGroup } from './current-group-context'
+import { SendMoneyButton } from './send-money'
 
 /**
  * "Minsu's settlement": what the signed-in member has to send or receive,
@@ -114,12 +115,20 @@ export function MySettlementCard({
         ) : (
           <ul className="flex flex-col gap-1 text-sm">
             {toSend.map((r) => (
-              <li key={`send-${r.to}`} className="font-medium">
-                {t('sendTo', { name: nameOf(r.to), amount: money(r.amount) })}
-                {pendingWith(r.to, true) && (
-                  <span className="ml-2 text-xs font-normal text-muted-foreground">
-                    {t('sentWaiting')}
-                  </span>
+              <li
+                key={`send-${r.to}`}
+                className="font-medium flex flex-wrap items-center justify-between gap-2"
+              >
+                <span>
+                  {t('sendTo', { name: nameOf(r.to), amount: money(r.amount) })}
+                  {pendingWith(r.to, true) && (
+                    <span className="ml-2 text-xs font-normal text-muted-foreground">
+                      {t('sentWaiting')}
+                    </span>
+                  )}
+                </span>
+                {!pendingWith(r.to, true) && (
+                  <SendMoneyButton to={r.to} amount={r.amount} />
                 )}
               </li>
             ))}

@@ -6,6 +6,7 @@ import { cn, formatCurrency } from '@/lib/utils'
 import { ArrowRight } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
+import { RemindButton, SendMoneyButton } from './send-money'
 import { SettlementStatusBadge } from './settlements/settlement-status'
 
 type PendingSettlement = {
@@ -26,7 +27,8 @@ type Props = {
 
 /**
  * The fewest transfers that settle the group: "Minsu → Danbi 16,667".
- * Only the member who has to send a transfer is offered to record it.
+ * The member who has to send a transfer can send it from here; the one who
+ * is owed it can remind the sender.
  */
 export function ReimbursementList({
   reimbursements,
@@ -89,13 +91,10 @@ export function ReimbursementList({
               />
             </div>
             {iSend && !pending ? (
-              <Button size="sm" asChild>
-                <Link
-                  href={`/groups/${groupId}/settlements/new?to=${reimbursement.to}&amount=${reimbursement.amount}`}
-                >
-                  {t('recordTransfer')}
-                </Link>
-              </Button>
+              <SendMoneyButton
+                to={reimbursement.to}
+                amount={reimbursement.amount}
+              />
             ) : iSend && detailHref ? (
               <Button size="sm" variant="outline" asChild>
                 <Link href={detailHref}>{t('viewRequest')}</Link>
@@ -105,9 +104,15 @@ export function ReimbursementList({
                 <Link href={detailHref}>{t('confirmReceipt')}</Link>
               </Button>
             ) : iReceive ? (
-              <span className="text-xs text-muted-foreground">
-                {t('waitingForSender', { name: nameOf(reimbursement.from) })}
-              </span>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs text-muted-foreground">
+                  {t('waitingForSender', { name: nameOf(reimbursement.from) })}
+                </span>
+                <RemindButton
+                  from={reimbursement.from}
+                  amount={reimbursement.amount}
+                />
+              </div>
             ) : null}
           </li>
         )
