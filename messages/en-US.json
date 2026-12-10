@@ -945,7 +945,7 @@
   },
   "MyBalance": {
     "title": "My settlement detail",
-    "description": "Who you send money to or receive it from, and which expenses it comes from. Amounts both ways are netted automatically.",
+    "description": "Who you exchange money with to settle up. Tap a name to see which expenses it comes from.",
     "someone": "Someone",
     "me": "me",
     "paid": "Paid by me first",
@@ -954,12 +954,6 @@
     "received": "Transfers I received",
     "netReceive": "To receive",
     "netSend": "To send",
-    "toSend": "To send",
-    "toReceive": "To receive",
-    "noneToSend": "Nothing to send.",
-    "noneToReceive": "Nothing to receive.",
-    "personTo": "To {name}",
-    "personFrom": "From {name}",
     "transfer": "Transfer",
     "transferMeta": "{date} · {payer} sent {amount}",
     "alreadyExchanged": "Already exchanged",
@@ -968,23 +962,9 @@
     "confirmReceipt": "Check if you received it",
     "waitingForSender": "You will get a request to confirm once {name} sends it.",
     "settledPeople": "Settled with {count} people",
-    "detailLink": "See the details",
-    "whyTitle": "Why the actual transfers differ from the amounts per person",
-    "whyDescription": "To need fewer transfers, amounts between several people are combined. Here is what changed.",
-    "beforeTitle": "Per person",
-    "afterTitle": "Actual transfers",
     "noFlows": "Nothing to exchange",
-    "flowIncluded": "incl. {amount}",
-    "shift": {
-      "receive-send": "Instead of receiving {amount} from {from}, you send {to} {amount} less.",
-      "receive-receive": "{to} pays you the {amount} that {from} owed you.",
-      "send-send": "You send {from} the {amount} you owed {to}.",
-      "send-receive": "You get {amount} more from {to} and pass it on to {from}."
-    },
-    "via": "In exchange, {from} sends {to} {amount}.",
-    "viaUnknown": "The amount between {from} and {to} is settled by other transfers in the group.",
-    "fewerTransfers": "Your transfers go from {before} to {after}.",
-    "sameTotal": "Your total stays the same ({label} {amount}).",
+    "fewerTransfers": "Your transfers: {before} → {after}",
+    "sameTotal": "Your total {label} stays {amount}",
     "groupMine": "You pay ({name} paid)",
     "groupTheirs": "{name} pays (you paid)",
     "subtotal": "Subtotal",
@@ -995,7 +975,56 @@
     "expenseEvenlyRounded": "{date} · {payer} paid {amount} ÷ {count} (rounded)",
     "expenseByShares": "{date} · {payer} paid {amount} · split by shares",
     "expenseByPercentage": "{date} · {payer} paid {amount} · split by percentage",
-    "expenseByAmount": "{date} · {payer} paid {amount} · split by amount"
+    "expenseByAmount": "{date} · {payer} paid {amount} · split by amount",
+    "todoTitle": "What to do",
+    "todoReceive": "Once you receive these, you are settled up.",
+    "todoSend": "Once you send these, you are settled up.",
+    "todoBoth": "Once these are exchanged, you are settled up.",
+    "todoNone": "Nothing to exchange. You are settled up.",
+    "includedElsewhere": "Included in another transfer",
+    "calcNone": "From the expenses, you exchange nothing with this person.",
+    "calcAmount": "From the expenses",
+    "adjustTag": "Moved",
+    "adjust": {
+      "receive-send": {
+        "from": "paid to {to} directly",
+        "to": "paid by {from} instead"
+      },
+      "receive-receive": {
+        "from": "paid by {to} instead",
+        "to": "{from}'s part, paid instead"
+      },
+      "send-send": {
+        "from": "{to}'s part, sent instead",
+        "to": "sent to {from} instead"
+      },
+      "send-receive": {
+        "from": "passed on from {to}",
+        "to": "to pass on to {from}"
+      }
+    },
+    "finalSend": "Actually to send",
+    "finalReceive": "Actually to receive",
+    "finalNone": "Nothing to exchange",
+    "myTotal": "See how your total adds up",
+    "whyToggle": "Why is this different from the expenses?",
+    "step1": "From the expenses, this is who pays whom",
+    "step2": "To need fewer transfers, they are combined like this",
+    "step3": "Final transfers",
+    "unrelated": "not you",
+    "story": {
+      "receive-send": "{from} pays {to} directly the {amount} they owe you.",
+      "receive-receive": "{to} pays you {from}'s {amount} instead.",
+      "receive-receiveEdge": "{to} pays you {amount} of what they owe {from}.",
+      "send-send": "You pay {from} the {amount} you owe {to}.",
+      "send-sendEdge": "You pay the {amount} you owe {to} directly to {from}, for {to}.",
+      "send-receive": "You get {amount} more from {to} and pass it on to {from}.",
+      "send-receiveEdge": "The {amount} {to} owes {from} goes through you."
+    },
+    "fairNote": "Only who pays whom changes; nobody pays more or gets less.",
+    "groupTransfers": "All transfers in the group",
+    "groupTransfersCount": "{count}",
+    "groupTransfersNote": "Transfers involving you come first, in bold."
   },
   "Fund": {
     "title": "Fund",

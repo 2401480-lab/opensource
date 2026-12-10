@@ -1,5 +1,5 @@
 import { getBalances } from './balances'
-import { getMyLedger, LedgerExpense } from './my-ledger'
+import { getMyLedger, getPairwiseOwes, LedgerExpense } from './my-ledger'
 
 let n = 0
 function expense(
@@ -87,5 +87,22 @@ describe('getMyLedger', () => {
     expect(ledger.people.reduce((sum, p) => sum + p.net, 0)).toBe(ledger.net)
     // Someone with no expense in common with me is not listed.
     expect(ledger.people.find((p) => p.participantId === 'z')).toBeUndefined()
+  })
+})
+
+describe('getPairwiseOwes', () => {
+  it('nets what two people owe each other, for any pair', () => {
+    const owes = getPairwiseOwes([
+      expense('bob', 9600, ['alice', 'bob', 'carol']),
+      expense('alice', 3000, ['alice', 'bob', 'carol']),
+      expense('alice', 6000, ['alice', 'carol']),
+    ])
+    // Carol: 3,200 to Bob; 1,000 + 3,000 to Alice.
+    expect(owes('carol', 'bob')).toBe(3200)
+    expect(owes('carol', 'alice')).toBe(4000)
+    // Alice owes Bob 3,200 − 1,000.
+    expect(owes('alice', 'bob')).toBe(2200)
+    expect(owes('bob', 'alice')).toBe(0)
+    expect(owes('bob', 'nobody')).toBe(0)
   })
 })

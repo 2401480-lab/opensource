@@ -66,6 +66,27 @@ export type MyLedger = {
   people: LedgerPerson[]
 }
 
+/**
+ * What any participant owes any other one per person, the same way
+ * `getMyLedger` counts it for the member: `owes(a, b)` is what `a` owes `b`
+ * after what `b` owes `a` is taken off (0 when `b` owes more).
+ */
+export function getPairwiseOwes(
+  expenses: LedgerExpense[],
+): (debtor: string, creditor: string) => number {
+  const ids = new Set<string>()
+  for (const expense of expenses) {
+    ids.add(expense.paidBy.id)
+    for (const { participant } of expense.paidFor) ids.add(participant.id)
+  }
+  const nets = new Map<string, number>()
+  for (const creditor of ids)
+    for (const person of getMyLedger(expenses, creditor).people)
+      nets.set(`${person.participantId}>${creditor}`, person.net)
+  return (debtor, creditor) =>
+    Math.max(0, nets.get(`${debtor}>${creditor}`) ?? 0)
+}
+
 export function getMyLedger(expenses: LedgerExpense[], meId: string): MyLedger {
   const people = new Map<string, LedgerPerson>()
   const personOf = (id: string) => {

@@ -9,26 +9,41 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { LedgerItem, LedgerPerson } from '@/lib/my-ledger'
-import {
-  explainSimplification,
-  type Simplification,
-} from '@/lib/simplification'
-import { formatCurrency, getCurrencyFromGroup } from '@/lib/utils'
+import type { Simplification, SimplificationShift } from '@/lib/simplification'
+import { cn, formatCurrency, getCurrencyFromGroup } from '@/lib/utils'
 import { trpc } from '@/trpc/client'
-import { ArrowRight, ChevronRight } from 'lucide-react'
+import {
+  ArrowRight,
+  ChevronRight,
+  CircleHelp,
+  Equal,
+  Repeat,
+  Users,
+} from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { useCurrentGroup } from '../current-group-context'
 
 type Direction = 'send' | 'receive'
+type Money = (amount: number) => string
+type NameOf = (id: string) => string
+
+/** A transfer between two people, with what changed in the steps. */
+type Flow = {
+  from: string
+  to: string
+  amount: number
+  /** Not involving the member: shown muted. */
+  other?: boolean
+}
 
 /**
- * "내 정산 상세": per person, which expenses and transfers make up what the
- * signed-in member has to send or receive, step by step, and why the actual
- * transfers can differ from those per-person amounts.
+ * "내 정산 상세": what the signed-in member has to send or receive to settle
+ * up, first. Each person opens the calculation behind the amount (expenses,
+ * then what was handed over to someone else), and a folded section explains,
+ * in three steps, why the transfers differ from the per-person amounts.
  */
 export function MyBalance() {
   const t = useTranslations('MyBalance')
@@ -52,42 +67,44 @@ export function MyBalance() {
     )
 
   const currency = getCurrencyFromGroup(group)
-  const money = (amount: number) => formatCurrency(currency, amount, locale)
+  const money: Money = (amount) => formatCurrency(currency, amount, locale)
   const me = data.participantId
-  const nameOf = (id: string) =>
+  const nameOf: NameOf = (id) =>
     id === me
       ? t('me')
       : (group.participants.find((p) => p.id === id)?.name ?? t('someone'))
-  const { ledger, toSend, toReceive } = data
-  const totalToSend = toSend.reduce((sum, r) => sum + r.amount, 0)
-  const totalToReceive = toReceive.reduce((sum, r) => sum + r.amount, 0)
+  const { ledger, toSend, toReceive, reimbursements, simplification } = data
   const pending = settlementsData.settlements.filter(
     (s) => s.status === 'PENDING',
   )
 
-  const sendPeople = ledger.people.filter((p) => p.net < 0)
-  const receivePeople = ledger.people.filter((p) => p.net > 0)
-  const settledPeople = ledger.people.filter((p) => p.net === 0)
-  const simplification = explainSimplification(
-    me,
-    ledger.people,
-    data.reimbursements,
+  // Per person: the amount from the expenses, and the one actually sent.
+  const after = new Map<string, number>()
+  for (const r of toReceive) after.set(r.from, r.amount)
+  for (const r of toSend) after.set(r.to, -r.amount)
+  const people = new Map(ledger.people.map((p) => [p.participantId, p]))
+  const ids = [...new Set([...people.keys(), ...after.keys()])]
+  const rows = ids
+    .map((id) => ({
+      id,
+      person: people.get(id),
+      before: people.get(id)?.net ?? 0,
+      after: after.get(id) ?? 0,
+    }))
+    .filter((r) => r.before !== 0 || r.after !== 0)
+    // What to send first, then what to receive, then the people whose amount
+    // went to someone else; largest first.
+    .sort(
+      (a, b) =>
+        rank(a.after) - rank(b.after) ||
+        Math.abs(b.after) - Math.abs(a.after) ||
+        Math.abs(b.before) - Math.abs(a.before),
+    )
+  const settledPeople = ledger.people.filter(
+    (p) => p.net === 0 && !after.has(p.participantId),
   )
-
-  const tabs = [
-    {
-      id: 'send' as const,
-      total: totalToSend,
-      people: sendPeople,
-      transfers: toSend.map((r) => ({ amount: r.amount, other: r.to })),
-    },
-    {
-      id: 'receive' as const,
-      total: totalToReceive,
-      people: receivePeople,
-      transfers: toReceive.map((r) => ({ amount: r.amount, other: r.from })),
-    },
-  ]
+  const totalToSend = toSend.reduce((sum, r) => sum + r.amount, 0)
+  const totalToReceive = toReceive.reduce((sum, r) => sum + r.amount, 0)
 
   return (
     <>
@@ -96,113 +113,163 @@ export function MyBalance() {
           <CardTitle>{t('title')}</CardTitle>
           <CardDescription>{t('description')}</CardDescription>
         </CardHeader>
-        <CardContent>
-          <dl
-            className="rounded-lg bg-muted/50 p-3 text-sm grid grid-cols-[1fr_auto] gap-x-4 gap-y-1"
-            data-testid="my-balance-formula"
-          >
-            <dt>{t('paid')}</dt>
-            <dd className="text-right tabular-nums">{money(ledger.paid)}</dd>
-            <dt>{t('share')}</dt>
-            <dd className="text-right tabular-nums">−{money(ledger.share)}</dd>
-            {ledger.sent !== 0 && (
-              <>
-                <dt>{t('sent')}</dt>
-                <dd className="text-right tabular-nums">
-                  +{money(ledger.sent)}
-                </dd>
-              </>
-            )}
-            {ledger.received !== 0 && (
-              <>
-                <dt>{t('received')}</dt>
-                <dd className="text-right tabular-nums">
-                  −{money(ledger.received)}
-                </dd>
-              </>
-            )}
-            <dt className="font-semibold border-t pt-1">
-              {ledger.net >= 0 ? t('netReceive') : t('netSend')}
-            </dt>
-            <dd className="text-right font-semibold tabular-nums border-t pt-1">
-              {money(Math.abs(ledger.net))}
-            </dd>
-          </dl>
+        <CardContent className="flex flex-col gap-4">
+          <section data-testid="my-balance-todo">
+            <div className="flex items-baseline justify-between gap-3 flex-wrap">
+              <h2 className="font-semibold">{t('todoTitle')}</h2>
+              <div className="flex gap-3 text-sm">
+                {totalToSend > 0 && (
+                  <span>
+                    {t('netSend')}{' '}
+                    <span
+                      className="font-bold tabular-nums text-destructive"
+                      data-testid="my-balance-send-total"
+                    >
+                      {money(totalToSend)}
+                    </span>
+                  </span>
+                )}
+                {(totalToReceive > 0 || totalToSend === 0) && (
+                  <span>
+                    {t('netReceive')}{' '}
+                    <span
+                      className="font-bold tabular-nums text-primary"
+                      data-testid="my-balance-receive-total"
+                    >
+                      {money(totalToReceive)}
+                    </span>
+                  </span>
+                )}
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5 mb-2">
+              {totalToSend === 0 && totalToReceive === 0
+                ? t('todoNone')
+                : totalToSend === 0
+                  ? t('todoReceive')
+                  : totalToReceive === 0
+                    ? t('todoSend')
+                    : t('todoBoth')}
+            </p>
+            <ul className="flex flex-col divide-y border-y">
+              {rows.map((row) => {
+                const direction: Direction =
+                  (row.after || row.before) < 0 ? 'send' : 'receive'
+                return (
+                  <PersonRow
+                    key={row.id}
+                    id={row.id}
+                    person={row.person}
+                    before={row.before}
+                    after={row.after}
+                    direction={direction}
+                    shifts={simplification?.shifts ?? []}
+                    me={me}
+                    groupId={groupId}
+                    nameOf={nameOf}
+                    money={money}
+                    pendingId={
+                      pending.find((s) =>
+                        direction === 'send'
+                          ? s.fromParticipantId === me &&
+                            s.toParticipantId === row.id
+                          : s.toParticipantId === me &&
+                            s.fromParticipantId === row.id,
+                      )?.id
+                    }
+                  />
+                )
+              })}
+            </ul>
+          </section>
+
+          {simplification && (
+            <WhyDifferent
+              simplification={simplification}
+              me={me}
+              net={ledger.net}
+              nameOf={nameOf}
+              money={money}
+            />
+          )}
+
+          <details className="group text-sm">
+            <summary className="flex cursor-pointer list-none items-center gap-2 text-muted-foreground [&::-webkit-details-marker]:hidden">
+              <ChevronRight className="w-4 h-4 transition-transform group-open:rotate-90" />
+              {t('myTotal')}
+            </summary>
+            <dl
+              className="mt-2 rounded-lg bg-muted/50 p-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1"
+              data-testid="my-balance-formula"
+            >
+              <dt>{t('paid')}</dt>
+              <dd className="text-right tabular-nums">{money(ledger.paid)}</dd>
+              <dt>{t('share')}</dt>
+              <dd className="text-right tabular-nums">
+                −{money(ledger.share)}
+              </dd>
+              {ledger.sent !== 0 && (
+                <>
+                  <dt>{t('sent')}</dt>
+                  <dd className="text-right tabular-nums">
+                    +{money(ledger.sent)}
+                  </dd>
+                </>
+              )}
+              {ledger.received !== 0 && (
+                <>
+                  <dt>{t('received')}</dt>
+                  <dd className="text-right tabular-nums">
+                    −{money(ledger.received)}
+                  </dd>
+                </>
+              )}
+              <dt className="font-semibold border-t pt-1">
+                {ledger.net >= 0 ? t('netReceive') : t('netSend')}
+              </dt>
+              <dd className="text-right font-semibold tabular-nums border-t pt-1">
+                {money(Math.abs(ledger.net))}
+              </dd>
+            </dl>
+          </details>
         </CardContent>
       </Card>
 
-      {simplification && (
-        <SimplificationCard
-          simplification={simplification}
-          me={me}
-          net={ledger.net}
-          nameOf={nameOf}
-          money={money}
-        />
-      )}
-
-      <Tabs
-        defaultValue={
-          totalToSend > 0 || totalToReceive === 0 ? 'send' : 'receive'
-        }
-      >
-        <TabsList className="grid grid-cols-2 h-auto">
-          {tabs.map((tab) => (
-            <TabsTrigger
-              key={tab.id}
-              value={tab.id}
-              className="flex flex-col gap-0.5 py-2"
-            >
-              <span>{tab.id === 'send' ? t('toSend') : t('toReceive')}</span>
-              <span
-                className="font-bold tabular-nums"
-                data-testid={`my-balance-${tab.id}-total`}
-              >
-                {money(tab.total)}
-              </span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
-
-        {tabs.map((tab) => (
-          <TabsContent
-            key={tab.id}
-            value={tab.id}
-            className="flex flex-col gap-3"
-          >
-            {tab.people.length === 0 ? (
-              <p className="text-sm text-muted-foreground px-1 py-4">
-                {tab.id === 'send' ? t('noneToSend') : t('noneToReceive')}
-              </p>
-            ) : (
-              tab.people.map((person) => (
-                <PersonCard
-                  key={person.participantId}
-                  person={person}
-                  direction={tab.id}
-                  me={me}
-                  groupId={groupId}
+      {reimbursements.length > 0 && (
+        <details
+          className="group rounded-lg border bg-card p-4 text-sm"
+          data-testid="my-balance-group-transfers"
+        >
+          <summary className="flex cursor-pointer list-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="w-4 h-4 transition-transform group-open:rotate-90" />
+            <Users className="w-4 h-4" />
+            {t('groupTransfers')}
+            <span className="text-muted-foreground font-normal">
+              {t('groupTransfersCount', { count: reimbursements.length })}
+            </span>
+          </summary>
+          <ul className="mt-3 flex flex-col gap-1">
+            {[...reimbursements]
+              .sort(
+                (a, b) =>
+                  Number(b.from === me || b.to === me) -
+                  Number(a.from === me || a.to === me),
+              )
+              .map((r) => (
+                <FlowRow
+                  key={`${r.from}-${r.to}`}
+                  flow={r}
+                  muted={r.from !== me && r.to !== me}
                   nameOf={nameOf}
                   money={money}
-                  suggested={
-                    tab.transfers.find((r) => r.other === person.participantId)
-                      ?.amount
-                  }
-                  pendingId={
-                    pending.find((s) =>
-                      tab.id === 'send'
-                        ? s.fromParticipantId === me &&
-                          s.toParticipantId === person.participantId
-                        : s.toParticipantId === me &&
-                          s.fromParticipantId === person.participantId,
-                    )?.id
-                  }
                 />
-              ))
-            )}
-          </TabsContent>
-        ))}
-      </Tabs>
+              ))}
+          </ul>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {t('groupTransfersNote')}
+          </p>
+        </details>
+      )}
 
       {settledPeople.length > 0 && (
         <details className="rounded-lg border bg-card p-4 text-sm">
@@ -230,11 +297,201 @@ export function MyBalance() {
   )
 }
 
+/** Sending first, then receiving, then nothing left to exchange. */
+function rank(after: number) {
+  return after < 0 ? 0 : after > 0 ? 1 : 2
+}
+
 /**
- * Why the actual transfers differ from the per-person amounts: both side by
- * side, then one sentence per amount moved from one person to another.
+ * One person in "what to do": who sends whom how much. Opens the
+ * calculation: the amount from the expenses, what was handed over to someone
+ * else, and the amount actually sent.
  */
-function SimplificationCard({
+function PersonRow({
+  id,
+  person,
+  before,
+  after,
+  direction,
+  shifts,
+  me,
+  groupId,
+  nameOf,
+  money,
+  pendingId,
+}: {
+  id: string
+  person?: LedgerPerson
+  /** + they owe the member, − the member owes them, from the expenses. */
+  before: number
+  /** The same, in the suggested transfers. */
+  after: number
+  direction: Direction
+  shifts: SimplificationShift[]
+  me: string
+  groupId: string
+  nameOf: NameOf
+  money: Money
+  /** A transfer request with this person waiting for confirmation. */
+  pendingId?: string
+}) {
+  const t = useTranslations('MyBalance')
+  const name = nameOf(id)
+  // Amounts below are shown from the row's point of view: + adds to what is
+  // sent on a "send" row, to what is received on a "receive" row.
+  const sign = direction === 'send' ? -1 : 1
+  const adjustments = shifts
+    .filter((s) => s.from === id || s.to === id)
+    .map((s) => ({
+      key: `${s.from}-${s.to}-${s.edge !== null}`,
+      label: t(`adjust.${s.kind}.${s.from === id ? 'from' : 'to'}`, {
+        from: nameOf(s.from),
+        to: nameOf(s.to),
+      }),
+      amount: sign * (s.from === id ? -s.amount : s.amount),
+    }))
+  const signed = (amount: number) =>
+    `${amount < 0 ? '−' : '+'}${money(Math.abs(amount))}`
+
+  return (
+    <li data-testid="my-balance-person">
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
+          <span
+            className={cn(
+              'flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-xs font-medium',
+              direction === 'send'
+                ? 'bg-destructive/10 text-destructive'
+                : 'bg-primary/10 text-primary',
+            )}
+            aria-hidden
+          >
+            {name.slice(0, 1)}
+          </span>
+          <span className="flex min-w-0 items-center gap-1.5 text-sm">
+            <span className="truncate">
+              {direction === 'send' ? t('me') : name}
+            </span>
+            <ArrowRight className="w-3.5 h-3.5 flex-shrink-0" aria-label="→" />
+            <span className="truncate">
+              {direction === 'send' ? name : t('me')}
+            </span>
+          </span>
+          <span className="ml-auto flex flex-col items-end">
+            <span
+              className={cn(
+                'font-bold tabular-nums',
+                after === 0
+                  ? 'text-muted-foreground'
+                  : direction === 'send'
+                    ? 'text-destructive'
+                    : 'text-primary',
+              )}
+              data-testid="my-balance-person-amount"
+            >
+              {money(Math.abs(after))}
+            </span>
+            {after === 0 && (
+              <span className="text-xs text-muted-foreground">
+                {t('includedElsewhere')}
+              </span>
+            )}
+          </span>
+          <ChevronRight className="w-4 h-4 flex-shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
+        </summary>
+
+        <div className="mb-3 flex flex-col gap-3 rounded-lg bg-muted/50 p-3">
+          {person && before !== 0 ? (
+            <Breakdown
+              person={person}
+              direction={before < 0 ? 'send' : 'receive'}
+              me={me}
+              groupId={groupId}
+              nameOf={nameOf}
+              money={money}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">{t('calcNone')}</p>
+          )}
+
+          {adjustments.length > 0 && (
+            <dl
+              className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t pt-2 text-sm"
+              data-testid="my-balance-adjustments"
+            >
+              <dt className="text-muted-foreground">{t('calcAmount')}</dt>
+              <dd className="text-right tabular-nums">
+                {sign * before < 0 && '−'}
+                {money(Math.abs(before))}
+              </dd>
+              {adjustments.map((a) => (
+                <AdjustmentRow
+                  key={a.key}
+                  label={a.label}
+                  amount={signed(a.amount)}
+                />
+              ))}
+              <dt className="font-semibold">
+                {after === 0
+                  ? t('finalNone')
+                  : direction === 'send'
+                    ? t('finalSend')
+                    : t('finalReceive')}
+              </dt>
+              <dd className="text-right font-semibold tabular-nums">
+                {money(Math.abs(after))}
+              </dd>
+            </dl>
+          )}
+
+          {pendingId ? (
+            <Button asChild size="sm" className="self-start">
+              <Link href={`/groups/${groupId}/settlements/${pendingId}`}>
+                {direction === 'send' ? t('viewRequest') : t('confirmReceipt')}
+              </Link>
+            </Button>
+          ) : direction === 'send' && after < 0 ? (
+            <Button asChild size="sm" className="self-start">
+              <Link
+                href={`/groups/${groupId}/settlements/new?to=${id}&amount=${-after}`}
+              >
+                {t('recordTransfer', { name, amount: money(-after) })}
+              </Link>
+            </Button>
+          ) : direction === 'receive' && after > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              {t('waitingForSender', { name })}
+            </p>
+          ) : null}
+        </div>
+      </details>
+    </li>
+  )
+}
+
+function AdjustmentRow({ label, amount }: { label: string; amount: string }) {
+  const t = useTranslations('MyBalance')
+  return (
+    <>
+      <dt className="flex items-start gap-1.5">
+        <span className="mt-0.5 flex-shrink-0 rounded bg-blue-100 px-1.5 text-xs text-blue-800 dark:bg-blue-950 dark:text-blue-200">
+          {t('adjustTag')}
+        </span>
+        <span>{label}</span>
+      </dt>
+      <dd className="text-right tabular-nums text-blue-700 dark:text-blue-300">
+        {amount}
+      </dd>
+    </>
+  )
+}
+
+/**
+ * Why the transfers differ from the amounts from the expenses, in three
+ * steps: the transfers per person (with the debts between other people the
+ * explanation uses), how they are combined, and the transfers left.
+ */
+function WhyDifferent({
   simplification,
   me,
   net,
@@ -244,225 +501,255 @@ function SimplificationCard({
   simplification: Simplification
   me: string
   net: number
-  nameOf: (id: string) => string
-  money: (amount: number) => string
+  nameOf: NameOf
+  money: Money
 }) {
   const t = useTranslations('MyBalance')
   const { changes, shifts, transfersBefore, transfersAfter } = simplification
-  const flow = (other: string, amount: number) =>
+  const mine = (other: string, amount: number): Flow =>
     amount > 0
       ? { from: other, to: me, amount }
       : { from: me, to: other, amount: -amount }
-  const before = changes
-    .filter((c) => c.before !== 0)
-    .map((c) => flow(c.participantId, c.before))
-  const after = changes
+
+  // Debts between two other people that a shift settles: `to` owes `from`.
+  const edges = new Map<string, Flow & { moved: number }>()
+  for (const s of shifts)
+    if (s.edge !== null) {
+      const key = `${s.to}>${s.from}`
+      const edge = edges.get(key) ?? {
+        from: s.to,
+        to: s.from,
+        amount: s.edge,
+        other: true,
+        moved: 0,
+      }
+      edge.moved += s.amount
+      edges.set(key, edge)
+    }
+
+  const step1: Flow[] = [
+    ...changes
+      .filter((c) => c.before !== 0)
+      .map((c) => mine(c.participantId, c.before)),
+    ...edges.values(),
+  ]
+  const step3 = changes
     .filter((c) => c.after !== 0)
-    .map((c) => flow(c.participantId, c.after))
-  const via = shifts.filter((s) => s.via)
+    .map((c) => mine(c.participantId, c.after))
+  const changed = changes.filter((c) => c.before !== c.after)
 
   return (
-    <Card
-      className="border-amber-300 bg-amber-50 dark:bg-amber-950"
+    <details
+      className="group rounded-lg border p-3 text-sm"
       data-testid="my-balance-simplified"
     >
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">{t('whyTitle')}</CardTitle>
-        <CardDescription>{t('whyDescription')}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3 text-sm">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FlowList title={t('beforeTitle')} testId="my-balance-flow-before">
-            {before.map((f) => (
-              <FlowRow
-                key={`${f.from}-${f.to}`}
-                from={nameOf(f.from)}
-                to={nameOf(f.to)}
-                amount={money(f.amount)}
-              />
-            ))}
-            {before.length === 0 && <li>{t('noFlows')}</li>}
-          </FlowList>
-          <FlowList title={t('afterTitle')} testId="my-balance-flow-after">
-            {after.map((f) => (
-              <FlowRow
-                key={`${f.from}-${f.to}`}
-                from={nameOf(f.from)}
-                to={nameOf(f.to)}
-                amount={money(f.amount)}
-              />
-            ))}
-            {after.length === 0 && <li>{t('noFlows')}</li>}
-            {via.map((s) => (
-              <FlowRow
-                key={`via-${s.from}-${s.to}`}
-                from={nameOf(s.from)}
-                to={nameOf(s.to)}
-                amount={t('flowIncluded', { amount: money(s.amount) })}
-                muted
-              />
-            ))}
-          </FlowList>
-        </div>
+      <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="w-4 h-4 transition-transform group-open:rotate-90" />
+        <CircleHelp className="w-4 h-4 text-muted-foreground" />
+        <span className="font-medium">{t('whyToggle')}</span>
+      </summary>
 
-        <ul className="flex flex-col gap-1.5" data-testid="my-balance-shifts">
-          {shifts.map((s) => {
-            const values = {
-              from: nameOf(s.from),
-              to: nameOf(s.to),
-              amount: money(s.amount),
-            }
+      <ol className="mt-3 flex flex-col">
+        <Step n={1} title={t('step1')} testId="my-balance-flow-before">
+          {step1.map((f) => (
+            <FlowRow
+              key={`${f.from}-${f.to}`}
+              flow={f}
+              muted={f.other}
+              tag={f.other ? t('unrelated') : undefined}
+              nameOf={nameOf}
+              money={money}
+            />
+          ))}
+          {step1.length === 0 && (
+            <li className="text-muted-foreground">{t('noFlows')}</li>
+          )}
+        </Step>
+
+        <Step
+          n={2}
+          title={t('step2')}
+          testId="my-balance-flow-changes"
+          footer={
+            <ul
+              className="flex flex-col gap-1 pt-1"
+              data-testid="my-balance-shifts"
+            >
+              {shifts.map((s) => (
+                <li key={`${s.from}-${s.to}-${s.edge !== null}`}>
+                  {t(`story.${s.kind}${s.edge !== null ? 'Edge' : ''}`, {
+                    from: nameOf(s.from),
+                    to: nameOf(s.to),
+                    amount: money(s.amount),
+                  })}
+                </li>
+              ))}
+              <li className="text-xs text-muted-foreground">{t('fairNote')}</li>
+            </ul>
+          }
+        >
+          {[...edges.values()].map((e) => (
+            <FlowRow
+              key={`${e.from}-${e.to}`}
+              flow={e}
+              muted
+              struck={e.moved >= e.amount}
+              change={e.moved < e.amount ? -e.moved : undefined}
+              nameOf={nameOf}
+              money={money}
+            />
+          ))}
+          {changed.map((c) => {
+            // Shown in the direction of the transfer before (or after, for
+            // someone the member exchanged nothing with).
+            const base = c.before !== 0 ? c.before : c.after
+            const flow = mine(c.participantId, base)
+            const delta = (c.after - c.before) * Math.sign(base)
             return (
-              <li key={`${s.from}-${s.to}`} className="flex flex-col">
-                <span>{t(`shift.${s.kind}`, values)}</span>
-                {s.kind !== 'send-receive' && (
-                  <span className="text-muted-foreground">
-                    {s.via ? t('via', values) : t('viaUnknown', values)}
-                  </span>
-                )}
-              </li>
+              <FlowRow
+                key={c.participantId}
+                flow={{ ...flow, amount: Math.abs(c.before) }}
+                change={delta}
+                nameOf={nameOf}
+                money={money}
+              />
             )
           })}
-        </ul>
-
-        <p className="text-xs text-muted-foreground">
-          {transfersAfter < transfersBefore &&
-            t('fewerTransfers', {
-              before: transfersBefore,
-              after: transfersAfter,
-            })}{' '}
-          {t('sameTotal', {
-            label: net >= 0 ? t('netReceive') : t('netSend'),
-            amount: money(Math.abs(net)),
-          })}
-        </p>
-      </CardContent>
-    </Card>
+        </Step>
+        <Step
+          n={3}
+          title={t('step3')}
+          testId="my-balance-flow-after"
+          footer={
+            <div className="flex flex-wrap gap-2 pt-1 text-xs">
+              {transfersAfter < transfersBefore && (
+                <Badge>
+                  <Repeat className="w-3.5 h-3.5" />
+                  {t('fewerTransfers', {
+                    before: transfersBefore,
+                    after: transfersAfter,
+                  })}
+                </Badge>
+              )}
+              <Badge>
+                <Equal className="w-3.5 h-3.5" />
+                {t('sameTotal', {
+                  label: net >= 0 ? t('netReceive') : t('netSend'),
+                  amount: money(Math.abs(net)),
+                })}
+              </Badge>
+            </div>
+          }
+        >
+          {step3.map((f) => (
+            <FlowRow
+              key={`${f.from}-${f.to}`}
+              flow={f}
+              bold
+              nameOf={nameOf}
+              money={money}
+            />
+          ))}
+          {step3.length === 0 && (
+            <li className="text-muted-foreground">{t('noFlows')}</li>
+          )}
+        </Step>
+      </ol>
+    </details>
   )
 }
 
-function FlowList({
+function Step({
+  n,
   title,
   testId,
+  footer,
   children,
 }: {
+  n: number
   title: string
   testId: string
+  footer?: ReactNode
   children: ReactNode
 }) {
   return (
-    <div className="rounded-md bg-background/70 p-3">
-      <p className="text-xs font-medium text-muted-foreground mb-1.5">
-        {title}
-      </p>
-      <ul className="flex flex-col gap-1" data-testid={testId}>
-        {children}
-      </ul>
-    </div>
-  )
-}
-
-function FlowRow({
-  from,
-  to,
-  amount,
-  muted,
-}: {
-  from: string
-  to: string
-  amount: string
-  muted?: boolean
-}) {
-  return (
-    <li
-      className={`flex items-center gap-1.5 ${
-        muted ? 'text-muted-foreground' : ''
-      }`}
-    >
-      <span className="truncate">{from}</span>
-      <ArrowRight className="w-3.5 h-3.5 flex-shrink-0" aria-label="→" />
-      <span className="truncate">{to}</span>
-      <span className="ml-auto pl-2 tabular-nums whitespace-nowrap font-medium">
-        {amount}
+    <li className="flex gap-3 border-t py-3 first:border-t-0">
+      <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-medium text-blue-800 dark:bg-blue-950 dark:text-blue-200">
+        {n}
       </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <p className="font-medium">{title}</p>
+        <ul className="flex max-w-sm flex-col gap-1" data-testid={testId}>
+          {children}
+        </ul>
+        {footer}
+      </div>
     </li>
   )
 }
 
-function PersonCard({
-  person,
-  direction,
-  me,
-  groupId,
+function Badge({ children }: { children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-primary">
+      {children}
+    </span>
+  )
+}
+
+function FlowRow({
+  flow,
+  muted,
+  bold,
+  struck,
+  change,
+  tag,
   nameOf,
   money,
-  suggested,
-  pendingId,
 }: {
-  person: LedgerPerson
-  direction: Direction
-  me: string
-  groupId: string
-  nameOf: (id: string) => string
-  money: (amount: number) => string
-  /** Amount of the suggested transfer with this person, if any. */
-  suggested?: number
-  /** A transfer request with this person waiting for confirmation. */
-  pendingId?: string
+  flow: Flow
+  muted?: boolean
+  bold?: boolean
+  /** Settled entirely by the steps. */
+  struck?: boolean
+  /** What the steps add (+) or take off (−). */
+  change?: number
+  tag?: string
+  nameOf: NameOf
+  money: Money
 }) {
-  const t = useTranslations('MyBalance')
-  const name = nameOf(person.participantId)
-  const amount = money(Math.abs(person.net))
-
   return (
-    <Card data-testid="my-balance-person">
-      <CardHeader className="flex flex-row items-baseline justify-between gap-2 space-y-0 pb-3">
-        <CardTitle className="text-base">
-          {direction === 'send'
-            ? t('personTo', { name })
-            : t('personFrom', { name })}
-        </CardTitle>
-        <span
-          className={
-            direction === 'send'
-              ? 'font-bold tabular-nums text-destructive'
-              : 'font-bold tabular-nums text-primary'
-          }
-        >
-          {amount}
+    <li
+      className={cn(
+        'flex items-center gap-1.5',
+        (muted || struck) && 'text-muted-foreground',
+        struck && 'line-through',
+      )}
+    >
+      <span className="truncate">{nameOf(flow.from)}</span>
+      <ArrowRight className="w-3.5 h-3.5 flex-shrink-0" aria-label="→" />
+      <span className="truncate">{nameOf(flow.to)}</span>
+      {tag && (
+        <span className="rounded bg-muted px-1.5 text-xs no-underline">
+          {tag}
         </span>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        <Breakdown
-          person={person}
-          direction={direction}
-          me={me}
-          groupId={groupId}
-          nameOf={nameOf}
-          money={money}
-        />
-
-        {pendingId ? (
-          <Button asChild size="sm" className="self-start">
-            <Link href={`/groups/${groupId}/settlements/${pendingId}`}>
-              {direction === 'send' ? t('viewRequest') : t('confirmReceipt')}
-            </Link>
-          </Button>
-        ) : direction === 'send' && suggested !== undefined ? (
-          <Button asChild size="sm" className="self-start">
-            <Link
-              href={`/groups/${groupId}/settlements/new?to=${person.participantId}&amount=${suggested}`}
-            >
-              {t('recordTransfer', { name, amount: money(suggested) })}
-            </Link>
-          </Button>
-        ) : direction === 'receive' ? (
-          <p className="text-xs text-muted-foreground">
-            {t('waitingForSender', { name })}
-          </p>
-        ) : null}
-      </CardContent>
-    </Card>
+      )}
+      <span className="ml-auto flex gap-2 pl-2 whitespace-nowrap tabular-nums">
+        <span
+          className={cn(
+            change !== undefined && 'text-muted-foreground',
+            bold && 'font-semibold',
+          )}
+        >
+          {money(flow.amount)}
+        </span>
+        {change !== undefined && change !== 0 && (
+          <span className="font-medium text-blue-700 dark:text-blue-300">
+            {change < 0 ? '−' : '+'}
+            {money(Math.abs(change))}
+          </span>
+        )}
+      </span>
+    </li>
   )
 }
 
