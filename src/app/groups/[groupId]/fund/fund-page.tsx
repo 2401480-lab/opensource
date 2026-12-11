@@ -88,6 +88,15 @@ export function FundPage() {
   const index = data.months.indexOf(data.month)
   const myRow = data.rows.find((r) => r.participantId === me.participantId)
   const billed = data.rows.filter((r) => r.state !== 'EXEMPT').length
+  // "I paid" requests the admin has not confirmed yet: not in the balance, so
+  // say so (a tester thought the unchanged balance was a bug).
+  const pendingRows = data.rows.filter(
+    (r) => r.state === 'PENDING' && r.payment,
+  )
+  const pendingTotal = pendingRows.reduce(
+    (sum, r) => sum + (r.payment?.amount ?? 0),
+    0,
+  )
 
   if (!data.settings.enabled)
     return (
@@ -155,6 +164,16 @@ export function FundPage() {
           {error}
         </p>
       )}
+      {myRow?.state === 'PENDING' && (
+        <p
+          className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950 p-3 text-sm"
+          data-testid="fund-my-pending"
+        >
+          {t('myPendingNotice', {
+            amount: money(myRow.payment?.amount ?? myRow.expected),
+          })}
+        </p>
+      )}
 
       {hasPaymentDetails(data.account) && (
         <PaymentDetailsCard details={data.account} label={t('payTo')} />
@@ -184,6 +203,17 @@ export function FundPage() {
             {money(data.totals.balance)}
           </strong>
           <span className="text-xs opacity-80">{t('balanceHint')}</span>
+          {pendingTotal > 0 && (
+            <span
+              className="text-xs opacity-90"
+              data-testid="fund-pending-total"
+            >
+              {t('pendingTotal', {
+                amount: money(pendingTotal),
+                count: pendingRows.length,
+              })}
+            </span>
+          )}
         </div>
         <div className="rounded-lg border bg-card p-4 flex flex-col gap-1">
           <span className="text-sm text-muted-foreground">

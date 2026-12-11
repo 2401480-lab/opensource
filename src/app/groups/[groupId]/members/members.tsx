@@ -77,6 +77,21 @@ export function Members() {
             ))}
           </ul>
           <p className="mt-3 text-xs text-muted-foreground">{t('rolesHelp')}</p>
+          {/* What each role can do, matching the server checks
+              (groupOwnerProcedure, fund-guard). */}
+          <dl
+            className="mt-2 grid gap-2 sm:grid-cols-2 text-xs"
+            data-testid="role-abilities"
+          >
+            <div className="rounded-md border p-2">
+              <dt className="font-medium">{t('roleOwner')}</dt>
+              <dd className="text-muted-foreground">{t('abilitiesOwner')}</dd>
+            </div>
+            <div className="rounded-md border p-2">
+              <dt className="font-medium">{t('roleMember')}</dt>
+              <dd className="text-muted-foreground">{t('abilitiesMember')}</dd>
+            </div>
+          </dl>
           {group && (
             <Button variant="secondary" size="sm" className="mt-4" asChild>
               <Link href={`/groups/${groupId}/edit`}>{t('edit')}</Link>

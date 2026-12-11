@@ -38,6 +38,12 @@ export function ParticipantPicker({
 
   const canSubmit =
     selected === NEW ? newName.trim().length >= 2 : selected !== ''
+  // Testers could not tell whether to pick a listed name or make a new one.
+  // A listed name that matches the account name is pointed out (never picked).
+  const sameName = participants.find(
+    (p) => p.name.trim() === defaultNewName.trim(),
+  )
+  const selectedName = participants.find((p) => p.id === selected)?.name
 
   return (
     <form
@@ -63,6 +69,22 @@ export function ParticipantPicker({
       </div>
       <RadioGroup value={selected} onValueChange={setSelected}>
         <div className="flex flex-col gap-3">
+          {participants.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <p className="text-sm font-medium">{t('existingTitle')}</p>
+              <p className="text-xs text-muted-foreground">
+                {t('existingHelp')}
+              </p>
+              {sameName && (
+                <p
+                  className="text-xs text-primary"
+                  data-testid="same-name-hint"
+                >
+                  {t('sameNameHint', { name: sameName.name })}
+                </p>
+              )}
+            </div>
+          )}
           {participants.map((participant) => (
             <div key={participant.id} className="flex items-center gap-2">
               <RadioGroupItem value={participant.id} id={participant.id} />
@@ -71,6 +93,9 @@ export function ParticipantPicker({
               </Label>
             </div>
           ))}
+          {participants.length > 0 && (
+            <p className="mt-2 text-sm font-medium">{t('newTitle')}</p>
+          )}
           <div className="flex items-center gap-2">
             <RadioGroupItem value={NEW} id={NEW} />
             <Label htmlFor={NEW} className="flex-1">
@@ -94,7 +119,13 @@ export function ParticipantPicker({
       )}
       <Button type="submit" disabled={!canSubmit || pending}>
         {pending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-        {pending ? t('joining') : submitLabel}
+        {pending
+          ? t('joining')
+          : selectedName
+            ? t('joinAs', { name: selectedName })
+            : selected === NEW && newName.trim().length >= 2
+              ? t('joinAsNew', { name: newName.trim() })
+              : submitLabel}
       </Button>
     </form>
   )

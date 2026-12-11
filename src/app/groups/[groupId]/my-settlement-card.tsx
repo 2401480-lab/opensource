@@ -35,6 +35,9 @@ export function MySettlementCard({
   const { data: settlementsData } = trpc.groups.settlements.list.useQuery({
     groupId,
   })
+  // Per-person amounts before transfers were combined, to say why someone
+  // the member owes by expenses is not listed below.
+  const { data: mine } = trpc.groups.balances.mine.useQuery({ groupId })
   const me = groupData?.me
   const { data: myAccount, isLoading: accountLoading } =
     trpc.account.paymentAccount.useQuery()
@@ -79,6 +82,30 @@ export function MySettlementCard({
         : s.toParticipantId === me.participantId &&
           s.fromParticipantId === other,
     )
+  // A pending request may cover only part of the amount; the rest stays to
+  // be settled once it is confirmed.
+  const pendingLine = (
+    other: string,
+    iSend: boolean,
+    owed: number,
+  ): string | null => {
+    const s = pendingWith(other, iSend)
+    if (!s) return null
+    const left = owed - s.amount
+    if (left <= 0) return iSend ? t('sentWaiting') : t('toConfirmInline')
+    return t(iSend ? 'partialSent' : 'partialToConfirm', {
+      amount: money(s.amount),
+      left: money(left),
+    })
+  }
+  const listed = new Set([
+    ...toSend.map((r) => r.to),
+    ...toReceive.map((r) => r.from),
+  ])
+  const merged = (mine?.ledger.people ?? [])
+    .filter((p) => p.net !== 0 && !listed.has(p.participantId))
+    .map((p) => nameOf(p.participantId))
+    .filter(Boolean)
   const status = settled
     ? 'statusSettled'
     : toConfirm.length > 0 || myPending.length > 0
@@ -125,8 +152,11 @@ export function MySettlementCard({
                 <span>
                   {t('sendTo', { name: nameOf(r.to), amount: money(r.amount) })}
                   {pendingWith(r.to, true) && (
-                    <span className="ml-2 text-xs font-normal text-muted-foreground">
-                      {t('sentWaiting')}
+                    <span
+                      className="ml-2 text-xs font-normal text-muted-foreground"
+                      data-testid="my-pending-line"
+                    >
+                      {pendingLine(r.to, true, r.amount)}
                     </span>
                   )}
                 </span>
@@ -143,12 +173,27 @@ export function MySettlementCard({
                 })}
                 {pendingWith(r.from, false) && (
                   <span className="ml-2 text-xs font-normal text-muted-foreground">
-                    {t('toConfirmInline')}
+                    {pendingLine(r.from, false, r.amount)}
                   </span>
                 )}
               </li>
             ))}
           </ul>
+        )}
+
+        {!settled && merged.length > 0 && (
+          <p
+            className="text-xs text-muted-foreground"
+            data-testid="my-merged-hint"
+          >
+            {t('mergedHint', { names: merged.join(', ') })}{' '}
+            <Link
+              href={`/groups/${groupId}/my-balance`}
+              className="underline underline-offset-2"
+            >
+              {t('mergedLink')}
+            </Link>
+          </p>
         )}
 
         <p className="text-sm">

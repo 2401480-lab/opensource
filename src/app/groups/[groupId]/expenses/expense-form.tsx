@@ -1310,7 +1310,15 @@ export function ExpenseForm({
                     <FormItem>
                       <FormLabel>{t('categoryField.label')}</FormLabel>
                       <CategorySelector
-                        categories={categories}
+                        // Transfers are recorded on the settle-up page, so the
+                        // "송금" category (id 1) is only kept for records that
+                        // already use it; testers mixed it up with spending.
+                        categories={categories.filter(
+                          (category) =>
+                            category.id !== 1 ||
+                            isReimbursementRecord ||
+                            field.value === 1,
+                        )}
                         defaultValue={
                           form.watch(field.name) as number // may be overwritten externally
                         }

@@ -18,11 +18,17 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from '@/components/ui/drawer'
+import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/use-toast'
 import { copyText } from '@/lib/copy-text'
 import { useMediaQuery } from '@/lib/hooks'
 import { hasPaymentDetails } from '@/lib/payment-account'
-import { formatCurrency, getCurrencyFromGroup } from '@/lib/utils'
+import {
+  amountAsDecimal,
+  amountAsMinorUnits,
+  formatCurrency,
+  getCurrencyFromGroup,
+} from '@/lib/utils'
 import { trpc } from '@/trpc/client'
 import { Info, Loader2, Megaphone, Send } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
@@ -39,8 +45,10 @@ function today() {
  * "Send money" from wherever the member sees what they owe (the settlement
  * detail, the settle-up tab): one sheet that says whom to pay and how much,
  * and records "I sent it" in one tap once they have paid in their own
- * banking app. The recipient then confirms, as with the full form, which
- * stays one link away for a different amount, date, note or proof.
+ * banking app. The amount starts at everything owed and can be lowered to
+ * send part of it (what is left stays to be settled). The recipient then
+ * confirms, as with the full form, which stays one link away for a
+ * different date, note or proof.
  */
 export function SendMoneyButton({
   to,
@@ -119,22 +127,61 @@ function SendMoneyContent({
   const { data: payTo, isLoading: accountLoading } =
     trpc.groups.paymentAccount.useQuery({ groupId, participantId: to })
   const account = payTo?.account
-  if (!group) return null
+  const currency = group ? getCurrencyFromGroup(group) : null
+  // What the member types, in major units ("10000"); starts at the full amount.
+  const [input, setInput] = useState(() =>
+    currency ? String(amountAsDecimal(amount, currency)) : '',
+  )
+  if (!group || !currency) return null
 
-  const money = (value: number) =>
-    formatCurrency(getCurrencyFromGroup(group), value, locale)
+  const money = (value: number) => formatCurrency(currency, value, locale)
   const name = group.participants.find((p) => p.id === to)?.name ?? ''
+  const parsed = Number(input.replace(/,/g, ''))
+  const chosen =
+    input.trim() !== '' && Number.isFinite(parsed)
+      ? amountAsMinorUnits(parsed, currency)
+      : 0
+  const invalid = chosen < 1 || chosen > amount
+  const left = amount - chosen
 
   return (
     <div className="flex flex-col gap-4 text-sm">
-      <div className="rounded-lg border p-3 flex items-baseline justify-between gap-3">
-        <span className="text-muted-foreground">{t('amountLabel')}</span>
-        <span
-          className="text-xl font-bold tabular-nums"
-          data-testid="send-money-amount"
+      <div className="rounded-lg border p-3 flex flex-col gap-2">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-muted-foreground">{t('owedLabel')}</span>
+          <span
+            className="text-xl font-bold tabular-nums"
+            data-testid="send-money-amount"
+          >
+            {money(amount)}
+          </span>
+        </div>
+        <label className="flex flex-col gap-1">
+          <span className="text-muted-foreground">{t('amountLabel')}</span>
+          <Input
+            inputMode="decimal"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            data-testid="send-money-input"
+            aria-invalid={invalid}
+          />
+        </label>
+        <p
+          className={
+            invalid
+              ? 'text-xs text-destructive'
+              : 'text-xs text-muted-foreground'
+          }
+          data-testid="send-money-left"
         >
-          {money(amount)}
-        </span>
+          {chosen > amount
+            ? t('tooMuch', { amount: money(amount) })
+            : chosen < 1
+              ? t('enterAmount')
+              : left > 0
+                ? t('partial', { left: money(left) })
+                : t('full')}
+        </p>
       </div>
 
       <ol className="flex flex-col gap-3">
@@ -167,14 +214,14 @@ function SendMoneyContent({
           <p>{t('step2')}</p>
           <Button
             className="mt-2 w-full"
-            disabled={isPending}
+            disabled={isPending || invalid}
             data-testid="send-money-confirm"
             onClick={async () => {
               try {
                 await mutateAsync({
                   groupId,
                   toParticipantId: to,
-                  amount,
+                  amount: chosen,
                   paidAt: today(),
                 })
                 await Promise.all([
@@ -199,10 +246,10 @@ function SendMoneyContent({
             }}
           >
             {isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-            {t('confirm', { amount: money(amount) })}
+            {t('confirm', { amount: money(invalid ? 0 : chosen) })}
           </Button>
           <Link
-            href={`/groups/${groupId}/settlements/new?to=${to}&amount=${amount}`}
+            href={`/groups/${groupId}/settlements/new?to=${to}&amount=${invalid ? amount : chosen}`}
             className="mt-2 block text-center text-xs text-muted-foreground underline underline-offset-2"
           >
             {t('moreOptions')}
