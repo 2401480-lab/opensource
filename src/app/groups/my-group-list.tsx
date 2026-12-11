@@ -93,11 +93,17 @@ function Groups({
   refresh: () => void
 }) {
   const tGroups = useTranslations('Groups')
-  const starred = groups.filter((g) => prefs.starred.includes(g.id))
-  const archived = groups.filter(
+  const t = useTranslations('MyGroups')
+  const [onlyMine, setOnlyMine] = useState(false)
+  const owned = groups.filter((g) => g.role === 'OWNER')
+  // Only worth offering when it actually narrows the list.
+  const canFilter = owned.length > 0 && owned.length < groups.length
+  const shown = canFilter && onlyMine ? owned : groups
+  const starred = shown.filter((g) => prefs.starred.includes(g.id))
+  const archived = shown.filter(
     (g) => !prefs.starred.includes(g.id) && prefs.archived.includes(g.id),
   )
-  const others = groups.filter(
+  const others = shown.filter(
     (g) => !prefs.starred.includes(g.id) && !prefs.archived.includes(g.id),
   )
 
@@ -118,6 +124,31 @@ function Groups({
   return (
     <div className="flex flex-col gap-6">
       <GlobalBalanceCard groups={groups} />
+      {canFilter && (
+        <div
+          className="flex gap-2"
+          role="group"
+          aria-label={t('filter.label')}
+          data-testid="group-filter"
+        >
+          <Button
+            size="sm"
+            variant={onlyMine ? 'outline' : 'secondary'}
+            aria-pressed={!onlyMine}
+            onClick={() => setOnlyMine(false)}
+          >
+            {t('filter.all', { count: groups.length })}
+          </Button>
+          <Button
+            size="sm"
+            variant={onlyMine ? 'secondary' : 'outline'}
+            aria-pressed={onlyMine}
+            onClick={() => setOnlyMine(true)}
+          >
+            {t('filter.owned', { count: owned.length })}
+          </Button>
+        </div>
+      )}
       {starred.length > 0 && (
         <section>
           <h2 className="mb-2">{tGroups('starred')}</h2>

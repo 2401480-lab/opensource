@@ -731,6 +731,11 @@
       "decline": "Decline",
       "accepted": "You joined {group}.",
       "error": "This invitation is no longer valid."
+    },
+    "filter": {
+      "label": "Show groups",
+      "all": "All {count}",
+      "owned": "Groups I manage {count}"
     }
   },
   "Join": {
@@ -1068,7 +1073,7 @@
     "statusConfirmedByMe": "You confirmed receiving it",
     "statusConfirmedByThem": "{name} confirmed receiving it",
     "Todo": {
-      "send": "Send {amount} to {name} and you are done",
+      "send": "Send {amount} to {name}",
       "sendHint": "Send money shows {name}'s account; record it right after you pay.",
       "waiting": "You sent {amount} to {name} · waiting",
       "waitingHint": "Settled once {name} confirms receiving it.",
@@ -1078,7 +1083,9 @@
       "received": "I received {amount}",
       "notReceived": "I did not get it",
       "confirmed": "Confirmed.",
-      "canceled": "Request canceled."
+      "canceled": "Request canceled.",
+      "summary": "Send to all {count} people to settle up · total {amount}",
+      "step": "{index}/{count}"
     }
   },
   "Fund": {
@@ -1203,7 +1210,13 @@
     "accountOf": "{name}'s account",
     "notJoined": "{name} has not joined the app, so there is no account. Ask them for it.",
     "askAccount": "Ask them to add it",
-    "askAccountText": "{name}, please add where to pay you under My account → Where to pay me, so people can copy it."
+    "askAccountText": "{name}, please add where to pay you under My account → Where to pay me, so people can copy it.",
+    "checkAmount": "Check the amount to send",
+    "reviewTitle": "Record that you sent {amount} to {name}?",
+    "reviewPartial": "This records part of it. The other {left} stays to send.",
+    "reviewFull": "This records the full amount.",
+    "reviewYes": "Yes, record it",
+    "reviewBack": "Change amount"
   },
   "PaymentAccount": {
     "title": "Where to pay me",
@@ -1219,7 +1232,7 @@
     "saved": "Saved.",
     "remove": "Remove account",
     "holderLine": "Holder {name}",
-    "show": "Show full number",
+    "show": "Show number",
     "copy": "Copy",
     "copied": "Copied",
     "openLink": "Open payment link",

@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/drawer'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/use-toast'
+import { displayAmountInput, readAmountInput } from '@/lib/amount-input'
 import { copyText } from '@/lib/copy-text'
 import { useMediaQuery } from '@/lib/hooks'
 import { hasPaymentDetails } from '@/lib/payment-account'
@@ -132,6 +133,9 @@ function SendMoneyContent({
   const [input, setInput] = useState(() =>
     currency ? String(amountAsDecimal(amount, currency)) : '',
   )
+  // The record is made only after a second look at the amount, so a big
+  // full-amount button cannot be pressed by mistake.
+  const [confirming, setConfirming] = useState(false)
   if (!group || !currency) return null
 
   const money = (value: number) => formatCurrency(currency, value, locale)
@@ -160,8 +164,15 @@ function SendMoneyContent({
           <span className="text-muted-foreground">{t('amountLabel')}</span>
           <Input
             inputMode="decimal"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
+            value={displayAmountInput(input, currency)}
+            onChange={(e) => {
+              setInput(readAmountInput(e.target.value, currency))
+              setConfirming(false)
+            }}
+            onFocus={(e) => {
+              const target = e.currentTarget
+              setTimeout(() => target.select(), 1)
+            }}
             data-testid="send-money-input"
             aria-invalid={invalid}
           />
@@ -212,42 +223,79 @@ function SendMoneyContent({
         </Step>
         <Step n={2}>
           <p>{t('step2')}</p>
-          <Button
-            className="mt-2 w-full"
-            disabled={isPending || invalid}
-            data-testid="send-money-confirm"
-            onClick={async () => {
-              try {
-                await mutateAsync({
-                  groupId,
-                  toParticipantId: to,
-                  amount: chosen,
-                  paidAt: today(),
-                })
-                await Promise.all([
-                  utils.groups.settlements.invalidate(),
-                  utils.groups.balances.invalidate(),
-                  utils.groups.activities.invalidate(),
-                ])
-                toast({ description: t('done', { name }) })
-                onDone()
-              } catch (error) {
-                const code =
-                  error && typeof error === 'object' && 'message' in error
-                    ? String(error.message)
-                    : ''
-                toast({
-                  description: tErrors.has(code)
-                    ? tErrors(code)
-                    : tErrors('generic'),
-                  variant: 'destructive',
-                })
-              }
-            }}
-          >
-            {isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-            {t('confirm', { amount: money(invalid ? 0 : chosen) })}
-          </Button>
+          {!confirming ? (
+            <Button
+              className="mt-2 w-full"
+              disabled={invalid}
+              data-testid="send-money-check"
+              onClick={() => setConfirming(true)}
+            >
+              {invalid
+                ? t('checkAmount')
+                : t('confirm', { amount: money(chosen) })}
+            </Button>
+          ) : (
+            <div
+              className="mt-2 rounded-lg border border-primary/40 bg-primary/5 p-3 flex flex-col gap-2"
+              data-testid="send-money-review"
+            >
+              <p className="font-medium">
+                {t('reviewTitle', { name, amount: money(chosen) })}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {left > 0
+                  ? t('reviewPartial', { left: money(left) })
+                  : t('reviewFull')}
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  className="flex-1"
+                  disabled={isPending || invalid}
+                  data-testid="send-money-confirm"
+                  onClick={async () => {
+                    try {
+                      await mutateAsync({
+                        groupId,
+                        toParticipantId: to,
+                        amount: chosen,
+                        paidAt: today(),
+                      })
+                      await Promise.all([
+                        utils.groups.settlements.invalidate(),
+                        utils.groups.balances.invalidate(),
+                        utils.groups.activities.invalidate(),
+                      ])
+                      toast({ description: t('done', { name }) })
+                      onDone()
+                    } catch (error) {
+                      const code =
+                        error && typeof error === 'object' && 'message' in error
+                          ? String(error.message)
+                          : ''
+                      toast({
+                        description: tErrors.has(code)
+                          ? tErrors(code)
+                          : tErrors('generic'),
+                        variant: 'destructive',
+                      })
+                    }
+                  }}
+                >
+                  {isPending && (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  )}
+                  {t('reviewYes')}
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={isPending}
+                  onClick={() => setConfirming(false)}
+                >
+                  {t('reviewBack')}
+                </Button>
+              </div>
+            </div>
+          )}
           <Link
             href={`/groups/${groupId}/settlements/new?to=${to}&amount=${invalid ? amount : chosen}`}
             className="mt-2 block text-center text-xs text-muted-foreground underline underline-offset-2"

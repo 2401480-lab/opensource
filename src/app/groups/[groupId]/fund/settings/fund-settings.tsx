@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { displayAmountInput, readAmountInput } from '@/lib/amount-input'
 import { addMonths } from '@/lib/fund-rules'
 import {
   amountAsDecimal,
@@ -179,8 +180,10 @@ export function FundSettings() {
                   id="fund-amount"
                   inputMode="decimal"
                   placeholder="0"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  value={displayAmountInput(amount, currency)}
+                  onChange={(e) =>
+                    setAmount(readAmountInput(e.target.value, currency))
+                  }
                 />
               </div>
               <div className="flex flex-col gap-1.5">
@@ -217,8 +220,10 @@ export function FundSettings() {
                   id="fund-opening"
                   inputMode="decimal"
                   placeholder="0"
-                  value={opening}
-                  onChange={(e) => setOpening(e.target.value)}
+                  value={displayAmountInput(opening, currency)}
+                  onChange={(e) =>
+                    setOpening(readAmountInput(e.target.value, currency))
+                  }
                 />
                 <span className="text-xs text-muted-foreground">
                   {t('openingBalanceHint')}
@@ -276,11 +281,19 @@ export function FundSettings() {
                     inputMode="decimal"
                     placeholder="0"
                     aria-label={t('memberAmount')}
-                    value={m.amount}
+                    value={displayAmountInput(m.amount, currency)}
                     onChange={(e) =>
                       setMemberAmounts((list) =>
                         list.map((x, j) =>
-                          j === i ? { ...x, amount: e.target.value } : x,
+                          j === i
+                            ? {
+                                ...x,
+                                amount: readAmountInput(
+                                  e.target.value,
+                                  currency,
+                                ),
+                              }
+                            : x,
                         ),
                       )
                     }

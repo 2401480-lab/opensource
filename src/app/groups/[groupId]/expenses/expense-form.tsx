@@ -36,6 +36,11 @@ import {
 } from '@/components/ui/select'
 import { RecurrenceRule, SplitMode } from '@/generated/prisma/browser'
 import { Locale } from '@/i18n/request'
+import {
+  amountPlaceholder,
+  displayAmountInput,
+  readAmountInput,
+} from '@/lib/amount-input'
 import { useAnalytics } from '@/lib/analytics/context'
 import { Currency, defaultCurrencyList, getCurrency } from '@/lib/currency'
 import {
@@ -715,10 +720,10 @@ export function ExpenseForm({
                         className="text-base max-w-[120px]"
                         type="text"
                         inputMode="decimal"
-                        placeholder="0.00"
+                        placeholder={amountPlaceholder(groupCurrency)}
                         onChange={(event) => {
                           const v = enforceCurrencyPattern(
-                            event.target.value,
+                            readAmountInput(event.target.value, groupCurrency),
                             groupCurrency,
                           )
                           const income = Number(v) < 0
@@ -732,6 +737,7 @@ export function ExpenseForm({
                           setTimeout(() => target.select(), 1)
                         }}
                         {...field}
+                        value={displayAmountInput(field.value, groupCurrency)}
                       />
                     </FormControl>
                   </div>
@@ -1395,16 +1401,23 @@ export function ExpenseForm({
                               )}
                               type="text"
                               inputMode="decimal"
-                              placeholder="0.00"
+                              placeholder={amountPlaceholder(originalCurrency)}
                               readOnly={convertFromGroupCurrency}
                               onChange={(event) => {
                                 const v = enforceCurrencyPattern(
-                                  event.target.value,
+                                  readAmountInput(
+                                    event.target.value,
+                                    originalCurrency,
+                                  ),
                                   originalCurrency,
                                 )
                                 onChange(v)
                               }}
                               {...field}
+                              value={displayAmountInput(
+                                field.value,
+                                originalCurrency,
+                              )}
                               onFocus={(e) => {
                                 const target = e.currentTarget
                                 setTimeout(() => target.select(), 1)

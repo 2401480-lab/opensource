@@ -107,7 +107,18 @@ export function TodoCards({
         </div>
       ))}
 
-      {send.map((r) => (
+      {send.length > 1 && (
+        <p
+          className="text-sm font-medium text-destructive"
+          data-testid="todo-send-summary"
+        >
+          {t('summary', {
+            count: send.length,
+            amount: money(send.reduce((sum, r) => sum + r.amount, 0)),
+          })}
+        </p>
+      )}
+      {send.map((r, index) => (
         <div
           key={r.to}
           className="rounded-lg bg-destructive/10 p-3 flex flex-col gap-2"
@@ -115,6 +126,11 @@ export function TodoCards({
         >
           <p className="flex items-center gap-2 font-medium text-destructive">
             <Send className="w-4 h-4" />
+            {send.length > 1 && (
+              <span className="text-xs rounded-full bg-destructive/15 px-2 py-0.5 tabular-nums">
+                {t('step', { index: index + 1, count: send.length })}
+              </span>
+            )}
             {t('send', { name: nameOf(r.to), amount: money(r.amount) })}
           </p>
           <p className="text-xs text-muted-foreground">

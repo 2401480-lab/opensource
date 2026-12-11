@@ -62,13 +62,12 @@ export function PaymentDetailsCard({
             {!shown && (
               <Button
                 type="button"
-                size="icon"
+                size="sm"
                 variant="ghost"
-                title={t('show')}
-                aria-label={t('show')}
                 onClick={() => setShown(true)}
               >
-                <Eye className="w-4 h-4" />
+                <Eye className="w-4 h-4 mr-1" />
+                {t('show')}
               </Button>
             )}
             <Button
