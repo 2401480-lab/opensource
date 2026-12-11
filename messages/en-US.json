@@ -1085,7 +1085,8 @@
       "confirmed": "Confirmed.",
       "canceled": "Request canceled.",
       "summary": "Send to all {count} people to settle up · total {amount}",
-      "step": "{index}/{count}"
+      "step": "{index}/{count}",
+      "waitingLeft": "{left} is still left to send. Its card comes back once {name} confirms this one."
     }
   },
   "Fund": {

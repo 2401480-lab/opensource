@@ -1076,7 +1076,8 @@
       "confirmed": "받은 걸 확인했어요.",
       "canceled": "송금 요청을 취소했어요.",
       "summary": "{count}명에게 모두 보내야 정산이 끝나요 · 합계 {amount}",
-      "step": "{index}/{count}"
+      "step": "{index}/{count}",
+      "waitingLeft": "아직 {left}이 남았어요. {name}님이 확인하면 남은 돈 보내기 카드가 다시 나와요."
     }
   },
   "Fund": {

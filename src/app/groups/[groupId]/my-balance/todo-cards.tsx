@@ -161,6 +161,25 @@ export function TodoCards({
           <p className="text-xs text-muted-foreground">
             {t('waitingHint', { name: nameOf(s.toParticipantId) })}
           </p>
+          {(() => {
+            // A partial request: the rest is still mine to send, but only one
+            // request per person can wait at a time, so say when it can go.
+            const owed =
+              toSend.find((r) => r.to === s.toParticipantId)?.amount ?? 0
+            const left = owed - s.amount
+            if (left <= 0) return null
+            return (
+              <p
+                className="rounded-md bg-destructive/10 px-2 py-1.5 text-sm font-medium text-destructive"
+                data-testid="todo-waiting-left"
+              >
+                {t('waitingLeft', {
+                  name: nameOf(s.toParticipantId),
+                  left: money(left),
+                })}
+              </p>
+            )
+          })()}
           <Button
             size="sm"
             variant="outline"
