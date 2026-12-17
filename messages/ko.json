@@ -991,7 +991,12 @@
     "includedElsewhere": "다른 송금에 포함",
     "calcNone": "지출로 계산하면 이 사람과 주고받을 돈은 없어요.",
     "calcAmount": "지출로 계산한 금액",
-    "adjustTag": "합쳐서 바뀜",
+    "adjustTag": {
+      "send-minus": "보낼 돈에서 빼요",
+      "send-plus": "보낼 돈에 더해요",
+      "receive-minus": "받을 돈에서 빼요",
+      "receive-plus": "받을 돈에 더해요"
+    },
     "adjust": {
       "receive-send": {
         "from": "{to}님에게 바로 줘요",

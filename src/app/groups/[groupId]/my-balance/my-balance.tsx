@@ -714,6 +714,9 @@ function PersonRow({
               {adjustments.map((a) => (
                 <AdjustmentRow
                   key={a.key}
+                  tag={t(
+                    `adjustTag.${direction}-${a.amount < 0 ? 'minus' : 'plus'}`,
+                  )}
                   label={a.label}
                   amount={signed(a.amount)}
                 />
@@ -748,13 +751,25 @@ function PersonRow({
   )
 }
 
-function AdjustmentRow({ label, amount }: { label: string; amount: string }) {
-  const t = useTranslations('MyBalance')
+/**
+ * One step from the amount from the expenses to the transfer, tagged with
+ * what it does to that amount ("보낼 돈에서 빼요"), which testers read faster
+ * than a tag that only said the amount changed.
+ */
+function AdjustmentRow({
+  tag,
+  label,
+  amount,
+}: {
+  tag: string
+  label: string
+  amount: string
+}) {
   return (
     <>
       <dt className="flex items-start gap-1.5">
         <span className="mt-0.5 flex-shrink-0 rounded bg-blue-100 px-1.5 text-xs text-blue-800 dark:bg-blue-950 dark:text-blue-200">
-          {t('adjustTag')}
+          {tag}
         </span>
         <span>{label}</span>
       </dt>

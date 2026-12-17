@@ -1000,7 +1000,12 @@
     "includedElsewhere": "Included in another transfer",
     "calcNone": "From the expenses, you exchange nothing with this person.",
     "calcAmount": "From the expenses",
-    "adjustTag": "Moved",
+    "adjustTag": {
+      "send-minus": "Less to send",
+      "send-plus": "More to send",
+      "receive-minus": "Less to receive",
+      "receive-plus": "More to receive"
+    },
     "adjust": {
       "receive-send": {
         "from": "paid to {to} directly",
